@@ -188,3 +188,8 @@ Fallback 27 Dec unchanged.
 - Run 51015045506 wind: health models+chat HTTP 200, model_calls=13, in_tok=221878, elapsed 1075s, then model call 502, score 0.0, no deliverable. Root cause: context trim 720k chars (~180k tok) overflowed 64k dev-model ctx / server died mid-task.
 - Fix da652f7: trim default 160k chars, 502 retry trims to 80k, max_tokens 4096. Tests pass.
 - Retry run 51019431824: health models+chat HTTP 502, model_calls=0, score 0.0 — session/tunnel already dead. Notebook hardened: ctx 32k, 1 slot, keep-alive auto-restarts llama-server (same key/port). Kunal must restart notebook + update secrets again; then rerun wind, then batch.
+
+## Hardened notebook run (2026-12-22)
+- Run 51021826304 wind: health models+chat HTTP 200, model_calls=10, in_tok=71933, elapsed 388s, then 502, score 0.0, no deliverable zip. Root cause: trim 160k chars (~40k tok) still exceeds hardened notebook 32k ctx.
+- Fix b29812d: trim 70k chars (~18k tok), tool caps 12k/16k/12k, 502 shrink to 35k. Tests pass. Not yet live-verified.
+- Retry 51024320760: health models+chat HTTP 502, model_calls=0, score 0.0 — session/tunnel dead again despite auto-restart. Kunal restart + secret update needed before batch; verify wind deliverable/model_calls sustained first.
