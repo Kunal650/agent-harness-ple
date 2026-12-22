@@ -308,3 +308,6 @@ dev task first; gated logs/artifacts never uploaded publicly.
 - Trade-off flagged to Kunal: free-tier content may be used by Google
   to improve products; no billing to enable. Declared Stage-2 model
   remains google-cloud/gemini-4-neon.
+
+## Gemini API dev evidence 2026-12-22
+Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no quota 429. Thought_signature must be echoed; non-streaming preserves it. Scores still 0: budget/write discipline, not serving.

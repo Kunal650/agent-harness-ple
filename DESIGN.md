@@ -245,3 +245,11 @@ Fallback 27 Dec unchanged.
 - Trade-off flagged to Kunal: free-tier content may be used by Google
   to improve products; no billing to enable. Declared Stage-2 model
   remains google-cloud/gemini-4-neon.
+
+## Gemini API dev runs 2026-12-22
+- Run 51056114374 flash-lite budget18: health 200, HTTP400 thought_signature missing (streaming dropped it), score 0.
+- Fix: error-body capture, progressive param strip, chat probe, preserve extra_content, non-streaming.
+- Run 51059241989 budget18: model_calls=14 tool_calls=15 writes=0 budget exhausted, score 0.
+- Budget raised 60 then 80 (flash-lite free ~500/day), write-force nudge + required tool choice, deterministic zip packaging.
+- Runs 51060806234/51065819592/51067864746: model_calls 55/58/71, writes 5/0/3, bash=0, no submission.zip packaged, score 0 each. Blocker now deliverable discipline/path, not serving/quota (no 429).
+- Next: packaging search deliverable filenames anywhere; stronger model or fewer planner calls; do not burn quota same-day.
