@@ -568,6 +568,7 @@ class Harness:
         before = self.model.usage.calls
         final = ""
         tool_calls_made = 0
+        writes_made = 0
         nudges = 0
         for _ in range(budget):
             if self.t.cancelled or time.time() > wrap_up_at:
@@ -604,9 +605,20 @@ class Harness:
                     args = json.loads(fn.get("arguments") or "{}")
                 except json.JSONDecodeError:
                     args = {}
+                if fn["name"] in ("write_file", "bash"):
+                    writes_made += 1
                 result = await self.run_tool(fn["name"], args, ctx)
                 messages.append({"role": "tool", "tool_call_id": call["id"],
                                  "content": result})
+            if (phase in ("worker", "fix") and writes_made == 0
+                    and tool_calls_made >= 10):
+                messages.append({"role": "user", "content":
+                    "STOP reading. You have made many tool calls and "
+                    "written NOTHING. Your next tool call MUST be "
+                    "write_file or bash creating a deliverable file at "
+                    "its exact required path (skeleton with correct "
+                    "format first, refine after). Reading more inputs "
+                    "before writing scores zero."})
         self.phase_usage[phase] = self.model.usage.calls - before
         return final
 

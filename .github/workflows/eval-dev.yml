@@ -40,7 +40,7 @@ on:
       call_budget:
         description: "Max harness model attempts per task (flash-lite free ~500/day, max 80)"
         required: false
-        default: "60"
+        default: "80"
 permissions:
   contents: read
 env:
