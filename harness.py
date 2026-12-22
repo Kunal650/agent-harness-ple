@@ -345,6 +345,8 @@ class Harness:
         self.budgets = budgets or {"planner": 25, "worker": 220,
                                    "verifier": 30, "fix": 60}
         self.phase_usage = {}
+        self.min_tool_calls = {"planner": 3, "worker": 15,
+                               "verifier": 3, "fix": 5}
 
     # -- tool execution -------------------------------------------------
     async def run_tool(self, name, args, ctx: TaskContext) -> str:
@@ -402,13 +404,19 @@ class Harness:
 
     # -- agent loop ------------------------------------------------------
     async def agent(self, phase, system, user, tools, ctx, wrap_up_at,
-                    reasoning="high"):
-        """Tool-calling loop; returns final assistant text."""
+                    reasoning="high", min_tool_calls=0):
+        """Tool-calling loop; returns final assistant text.
+
+        min_tool_calls guards against weak models stopping after a few
+        turns (first dev run ended in 19 min of a 360-min limit, score 0):
+        an early final answer is rejected with a continue nudge."""
         messages = [{"role": "system", "content": system},
                     {"role": "user", "content": user}]
         budget = self.budgets.get(phase, 60)
         before = self.model.usage.calls
         final = ""
+        tool_calls_made = 0
+        nudges = 0
         for _ in range(budget):
             if self.t.cancelled or time.time() > wrap_up_at:
                 break
@@ -424,8 +432,19 @@ class Harness:
                              if k in ("role", "content", "tool_calls")})
             calls = msg.get("tool_calls") or []
             if not calls:
+                if tool_calls_made < min_tool_calls and nudges < 3:
+                    nudges += 1
+                    messages.append({"role": "user", "content":
+                        "You stopped too early. The deliverables are not "
+                        "verified complete. Continue with tool calls: "
+                        "inventory inputs, compute with calc/scripts, write "
+                        "each deliverable at its exact path, read it back "
+                        "to validate format and numbers. Do not finish "
+                        "until every deliverable exists and is checked."})
+                    continue
                 final = msg.get("content") or ""
                 break
+            tool_calls_made += len(calls)
             for call in calls:
                 fn = call["function"]
                 try:
@@ -467,7 +486,7 @@ class Harness:
                 "hard constraints, verification checks. Do not produce deliverables.",
                 f"Task:\n{ctx.instruction}\nWorkdir: {ctx.workdir}\n{hint}",
                 TOOLS_READONLY, ctx,
-                wrap_up_at=time.time() + total * 0.08)
+                wrap_up_at=time.time() + total * 0.08, min_tool_calls=self.min_tool_calls["planner"])
             summary = await self.agent(
                 "worker",
                 BASE_RULES + "\nRole: WORKER. Execute the plan. Write skeleton "
@@ -476,7 +495,22 @@ class Harness:
                 f"Task:\n{ctx.instruction}\nWorkdir: {ctx.workdir}\n{hint}\n"
                 f"Plan:\n{plan}",
                 TOOLS_ALL, ctx,
-                wrap_up_at=ctx.deadline - total * 0.22, reasoning="medium")
+                wrap_up_at=ctx.deadline - total * 0.22, reasoning="medium",
+                min_tool_calls=self.min_tool_calls["worker"])
+            # Deterministic deliverable existence check (names/sizes only).
+            if deliverables:
+                checks = "; ".join(
+                    f"test -s {d} && echo EXISTS {d} || echo MISSING {d}"
+                    for d in deliverables[:20])
+                try:
+                    r = await self.t.exec(checks, 60)
+                    await self.t.notify({"type": "log", "text":
+                        "deliverable check: " + str(r.get("output", ""))[:2000]})
+                    if "EXISTS" not in str(r.get("output", "")):
+                        summary += ("\nWARNING: no candidate deliverable "
+                                    "file exists yet; verifier must fail.")
+                except Exception:
+                    pass
             for _ in range(2):
                 if ctx.remaining() < total * 0.06 or self.t.cancelled:
                     break
@@ -489,7 +523,7 @@ class Harness:
                     f"Task:\n{ctx.instruction}\nPlan:\n{plan}\n"
                     f"Worker summary:\n{summary}",
                     TOOLS_READONLY, ctx,
-                    wrap_up_at=ctx.deadline - total * 0.10)
+                    wrap_up_at=ctx.deadline - total * 0.10, min_tool_calls=self.min_tool_calls["verifier"])
                 if verdict.strip().upper().startswith("PASS"):
                     summary += "\nVerifier: PASS."
                     break
@@ -499,7 +533,8 @@ class Harness:
                     f"Task:\n{ctx.instruction}\nIssues:\n{verdict}\n"
                     f"Previous summary:\n{summary}",
                     TOOLS_ALL, ctx,
-                    wrap_up_at=ctx.deadline - 240, reasoning="medium")
+                    wrap_up_at=ctx.deadline - 240, reasoning="medium",
+                    min_tool_calls=self.min_tool_calls["fix"])
         except asyncio.CancelledError:
             summary = summary or "Task cancelled; deliverables on disk as written."
         except Exception as exc:  # noqa: BLE001 - always finish with done

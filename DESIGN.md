@@ -172,3 +172,8 @@ protocol is evaluator-compatible. Remaining for real dev artifacts:
    session at a time), paste tunnel URL + key into GitHub secrets
    (never chat), final submit click target 4 Jan.
 Fallback 27 Dec unchanged.
+
+## First real dev run (2026-12-22)
+- eval-dev run 51002918852: PASS pipeline, 19m11s, model endpoint health HTTP 200 via tunnel (Gemma 26B Kaggle GPU).
+- Task wind-diaphragm-shear trials=1: status ok, score 0.0. Pipeline/harness/protocol validated end-to-end; score zero as expected weak dev model / first attempt — failure analysis needed from in-job logs design (sanitized only, no gated content retained).
+- Next: improve harness prompts/deliverable discipline, run 3-5 dev tasks while model session alive, then ablations.

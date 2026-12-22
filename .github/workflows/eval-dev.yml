@@ -89,22 +89,40 @@ jobs:
             --attempts 1 --no-export \
             --out /tmp/eval-out > /tmp/eval.log 2>&1
           echo "eval exit code: $?"
-          echo "--- sanitized summary (scores only) ---"
+          echo "--- sanitized summary (scores/diagnostics only, no gated content) ---"
           python3 - <<'PY'
-          import json, pathlib
-          p = pathlib.Path("/tmp/eval-out/results.json")
+          import json, pathlib, re, collections
+          out = pathlib.Path("/tmp/eval-out")
+          p = out / "results.json"
           if not p.exists():
-              print("no results.json; last log lines (redacted tail):")
-              print("\n".join(pathlib.Path("/tmp/eval.log").read_text(errors="ignore").splitlines()[-15:]))
+              print("no results.json")
           else:
               r = json.loads(p.read_text())
-              print(json.dumps(r, indent=1)[:2000] if not isinstance(r, dict) else
-                    {k: r[k] for k in r if k in ("mean", "mean_score", "tasks", "results") and not isinstance(r[k], (dict, list))})
-              tasks = r.get("tasks") or r.get("results") or []
-              if isinstance(tasks, dict): tasks = list(tasks.values())
-              for t in tasks if isinstance(tasks, list) else []:
-                  if isinstance(t, dict):
-                      print({k: t.get(k) for k in ("task", "task_id", "id", "score", "status") if k in t})
+              # Numeric/status leaves only: scores, counts, tokens, durations.
+              def walk(o, path=""):
+                  if isinstance(o, dict):
+                      for k, v in o.items():
+                          if k in ("id", "task", "task_id", "status", "grader",
+                                   "discipline") and isinstance(v, str):
+                              print(f"{path}{k}={v}")
+                          elif isinstance(v, (int, float)) and not isinstance(v, bool):
+                              print(f"{path}{k}={v}")
+                          elif isinstance(v, (dict, list)):
+                              walk(v, path + k + ".")
+                  elif isinstance(o, list):
+                      for i, v in enumerate(o[:40]):
+                          walk(v, path + f"{i}.")
+              walk(r)
+          # Output file names+sizes only (deliverable existence evidence).
+          if out.exists():
+              for f in sorted(out.rglob("*")):
+                  if f.is_file():
+                      print(f"file {f.relative_to(out)} {f.stat().st_size}B")
+          # Log keyword counts only, never log lines.
+          log = pathlib.Path("/tmp/eval.log").read_text(errors="ignore").lower()
+          for kw in ("error", "traceback", "timeout", "cancel", "pass",
+                     "fail", "missing", "deliverable", "verifier"):
+              print(f"log_count {kw}={log.count(kw)}")
           PY
       - name: Disk check
         if: always()

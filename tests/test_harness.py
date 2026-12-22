@@ -100,6 +100,7 @@ def test_full_solve_protocol():
         transport = Transport(ev.send, ev.recv)
         await transport.start()
         harness = Harness(transport, scripted_model())
+        harness.min_tool_calls = {k: 0 for k in harness.min_tool_calls}
         ctx = TaskContext(
             instruction="Convert the load and write /app/out/memo.md",
             limits={"agent_timeout_sec": 3600})

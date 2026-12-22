@@ -278,3 +278,6 @@ openai-compatible/mock (own-model) + no artifacts/ — real entry unchanged.
 Next: Kaggle GPU model hosting session (see DESIGN Phase 4) overlapping
 Actions eval/run.py dev job with HF_TOKEN secret; smallest checks-graded
 dev task first; gated logs/artifacts never uploaded publicly.
+
+## First real dev run (2026-12-22)
+- GitHub Actions eval-dev 51002918852 success 19m11s, endpoint HTTP 200, wind-diaphragm-shear score 0.0 status ok.
