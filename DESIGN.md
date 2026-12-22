@@ -138,3 +138,14 @@ any login/OTP. PetFinder Feb window untouched.
   model subset → artifacts import + kit artifacts → writeup/figures → submit.
   If GH disk test fails: fallback = kit check only + writeup without full dev
   artifacts (Stage 1 gate risk high) — decide by 27 Dec.
+
+## Phase 3 update (2026-12-22 dev-smoke)
+
+Mock pipeline validated in GitHub Actions (run 50992826888 PASS): Docker
+serve container + stub model + synthetic evaluator, full protocol frames,
+deliverables written, verifier PASS, usage reported. Not a score.
+Next real step: Kunal approval to run pinned google-research/ple kit code in
+Actions with HF_TOKEN secret, plus a Kaggle GPU model-hosting session
+(Gemma/gpt-oss + gate + tunnel) overlapping the Actions dev job; smallest
+checks-graded dev task first, logs sanitized, no public artifact uploads
+from gated data. Fallback decision 27 Dec if approval/hosting not ready.

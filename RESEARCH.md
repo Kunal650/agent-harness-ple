@@ -220,3 +220,35 @@ GO for building + writeup. Dev artifacts GO only if: (a) Kunal HF access+token,
 (b) GitHub public repo + Actions test job proves disk/RAM for 1 task, (c) model
 hosting via Kaggle GPU tunnel or accept weak local model. NO-GO for dev runs
 on this VM alone. Next actions in DESIGN.md Phase 2 update.
+
+## Phase 3 dev-smoke pipeline (2026-12-22)
+
+- HF access granted (Kunal650), READ token stored as GitHub Actions secret
+  HF_TOKEN (presence verified in CI, value never printed/used in mock run).
+- New manual workflow `dev-smoke` (.github/workflows/dev-smoke.yml):
+  mock OpenAI-compatible model (ci/mock_model.py) + Docker serve container
+  (ci/Dockerfile.serve) + synthetic evaluator (ci/mock_evaluator.py).
+  Invented task only, NO gated/dev data, NO artifact uploads, sanitized
+  summary log only. Validates protocol end-to-end: planner/worker/verifier,
+  exec/read/write frames, calc tool, usage frames, done + deliverables.
+- Result: PASS run 50992826888 (24 s)
+  https://github.com/Kunal650/agent-harness-ple/actions/runs/50992826888
+  (first attempt 50992697008 failed on ws connect race; evaluator now retries).
+  This is pipeline validation only, NOT a dev score.
+- External kit code execution in CI: PAUSED. The kit clone fetched for
+  review was flagged by an execution-risk check; kit docs were read as plain
+  text only (kit/eval/local-models READMEs). Existing kit-check workflow no
+  longer clones/runs the kit; it does local submission.yaml sanity instead.
+  Kit commit seen: google-research/ple 5cf736f8b6e6f28eea71cae52de0c3bedaa88fa2.
+  Running kit check/eval in Actions (with HF_TOKEN secret present) needs
+  Kunal's explicit approval after code review, pinned to a commit.
+- Real dev runs still need: (1) that approval, (2) model endpoint —
+  Kaggle GPU session (Gemma 4 26B / gpt-oss quantized, llama-server + auth
+  gate + tunnel) timed with Actions job, or CPU small model in Actions
+  (weak/slow, pipeline-grade only), (3) judge endpoint for rubric tasks
+  (own model as judge per eval README), (4) logs/artifacts from gated tasks
+  must NOT be uploaded publicly — keep in-job only / sanitized summaries,
+  artifacts committed only as competition requires.
+- Fallback decision date remains 27 Dec: if kit-in-Actions approval or model
+  hosting is not in place, writeup proceeds with mock/ablation evidence only
+  and Stage 1 gate risk is high.
