@@ -181,7 +181,7 @@ class ModelClient:
         return payload
 
     def chat(self, messages, tools=None, reasoning_effort="high",
-             max_tokens=4096, timeout=600):
+             max_tokens=4096, timeout=600, tool_choice="auto"):
         cap = int(os.environ.get("HARNESS_MAX_TOKENS", "0"))
         if cap:
             max_tokens = min(max_tokens, cap)
@@ -193,7 +193,7 @@ class ModelClient:
             "HARNESS_MAX_CONTEXT_CHARS", "70000")))
         if tools:
             payload["tools"] = tools
-            payload["tool_choice"] = "auto"
+            payload["tool_choice"] = tool_choice
         if reasoning_effort:
             payload["reasoning_effort"] = reasoning_effort
         last_err = None
@@ -574,8 +574,13 @@ class Harness:
             if self.t.cancelled or time.time() > wrap_up_at:
                 break
             self._trim(messages)
+            force_write = (phase in ("worker", "fix") and writes_made == 0
+                           and tool_calls_made >= 10)
+            use_tools = ([t for t in tools if t["function"]["name"]
+                          in ("write_file", "bash")] if force_write else tools)
             msg = await asyncio.to_thread(
-                self.model.chat, messages, tools, reasoning)
+                self.model.chat, messages, use_tools, reasoning,
+                tool_choice="required" if force_write else "auto")
             await self.t.notify({
                 "type": "usage", "model": self.model.model,
                 "input_tokens": self.model.usage.input_tokens,
