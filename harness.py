@@ -709,6 +709,34 @@ class Harness:
             summary = summary or "Task cancelled; deliverables on disk as written."
         except Exception as exc:  # noqa: BLE001 - always finish with done
             summary = (summary + f"\nHarness error recovered: {exc}").strip()
+        # Deterministic packaging: weak models write files but never zip.
+        # If a submission.zip deliverable is expected and missing, build it
+        # from whatever deliverable files exist under output/ (or workdir).
+        try:
+            if any(d.endswith("submission.zip") for d in deliverables):
+                cmd = (
+                    "python3 - <<'PY'\n"
+                    "import os, zipfile\n"
+                    "target='output/submission.zip'\n"
+                    "if not os.path.exists(target):\n"
+                    "    files=[]\n"
+                    "    for root,dirs,fs in os.walk('output'):\n"
+                    "        for f in fs:\n"
+                    "            p=os.path.join(root,f)\n"
+                    "            if p!=target: files.append(p)\n"
+                    "    if files:\n"
+                    "        os.makedirs('output',exist_ok=True)\n"
+                    "        with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED) as z:\n"
+                    "            for p in files: z.write(p,os.path.relpath(p,'output'))\n"
+                    "        print('PACKAGED',target,files)\n"
+                    "    else: print('NO FILES TO PACKAGE')\n"
+                    "else: print('ZIP EXISTS')\n"
+                    "PY")
+                r = await self.t.exec(cmd, 120)
+                await self.t.notify({"type": "log", "text":
+                    "packaging: " + str(r.get("output", ""))[:1000]})
+        except Exception:
+            pass
         if not summary:
             summary = ("Deliverables written per task instruction; see files in "
                        f"{ctx.workdir}.")
