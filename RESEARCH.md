@@ -319,3 +319,9 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   grader candidate path with all 5 files (missing=[]) yet score 0.0,
   model_calls=44. Packaging/location solved; blocker is now
   deliverable content/format validity, not serving, quota, or paths.
+- 2026-12-22 deterministic generators: emit_deliverables JSON-spec tool +
+  stdlib xlsx/pdf/dxf/md/csv generators + packaging validate/repair
+  invalid/missing/tiny deliverables from _spec.json or harvested notes.
+  Mock-spec tests pass, openpyxl reads generated workbook (numeric
+  cells). Not live-run same day: flash-lite quota ~490/500 used;
+  run wind budget<=40 on fresh quota 2026-12-23.

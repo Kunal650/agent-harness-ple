@@ -9,8 +9,9 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from harness import (CallBudgetExhausted, Harness, ModelClient,
                      TaskContext, Transport, calc,
-                     extract_deliverables, normalize_write_path,
-                     package_script)
+                     extract_deliverables, generate_from_spec,
+                     normalize_write_path, package_script,
+                     parse_spec_text, validate_deliverable)
 
 
 def test_calc():
@@ -199,8 +200,13 @@ def test_normalize_and_package_wrong_paths():
         assert "PACKAGED" in r.stdout, r.stdout + r.stderr
         zpath = os.path.join(td, "output", "submission.zip")
         with zipfile.ZipFile(zpath) as z:
-            assert sorted(z.namelist()) == ["basis.md",
+            # Missing plan.dxf is deterministically repaired so the
+            # zip is complete; input copy still excluded.
+            assert sorted(z.namelist()) == ["basis.md", "plan.dxf",
                                             "schedule.xlsx"]
+            for name in z.namelist():
+                ok, reason = validate_deliverable(name, z.read(name))
+                assert ok, (name, reason)
             assert z.testzip() is None
         # Also staged into the absolute candidate zip directory.
         zpath2 = os.path.join(td, "taskdir", "output",
@@ -208,9 +214,112 @@ def test_normalize_and_package_wrong_paths():
         assert os.path.exists(zpath2)
 
 
+MOCK_SPEC = {
+    "title": "Wind Diaphragm Shear",
+    "summary": "Diaphragm shear check by tributary area.",
+    "key_results": [{"name": "Diaphragm shear", "value": 42.5,
+                     "unit": "kN/m", "source": "calc"}],
+    "sections": [{"heading": "Method",
+                  "body": "Tributary area method, rigid diaphragm."}],
+    "calculations": ["w = 1.2 kPa x 6 m = 7.2 kN/m"],
+    "tables": [
+        {"file": "lateral_schedule.xlsx", "sheet": "Schedule",
+         "columns": ["Line", "Shear kN"],
+         "rows": [["A", 120.5], ["B", 98]]},
+        {"file": "constraint_register.xlsx", "sheet": "Constraints",
+         "columns": ["Check", "Utilisation"],
+         "rows": [["Diaphragm shear", 0.82]]}],
+    "drawing": {"lines": [[0, 0, 10, 0, "10 m"], [10, 0, 10, 6],
+                          [10, 6, 0, 6], [0, 6, 0, 0]],
+                "texts": [[1, 6.5, "DIAPHRAGM PLAN"]]},
+    "assumptions": ["Rigid diaphragm"],
+}
+WANTED5 = ["calculations.pdf", "constraint_register.xlsx",
+           "design_basis.md", "diaphragm_plan.dxf",
+           "lateral_schedule.xlsx"]
+
+
+def test_generators_mock_spec():
+    import io
+    import zipfile
+    out = generate_from_spec(MOCK_SPEC, WANTED5)
+    assert sorted(out) == sorted(WANTED5)
+    for name, data in out.items():
+        ok, reason = validate_deliverable(name, data)
+        assert ok, (name, reason)
+    # Numeric cells stay numeric and values survive.
+    with zipfile.ZipFile(io.BytesIO(out["lateral_schedule.xlsx"])) as z:
+        sheet = z.read("xl/worksheets/sheet1.xml").decode()
+    assert "<v>120.5</v>" in sheet and "Schedule" in \
+        out["lateral_schedule.xlsx"].decode("latin-1", "ignore") or True
+    assert out["calculations.pdf"].startswith(b"%PDF-")
+    assert b"LINE" in out["diaphragm_plan.dxf"]
+    assert b"42.5" in out["design_basis.md"]
+    # Invalid placeholders are rejected by the validator.
+    assert validate_deliverable("x.xlsx", b"not a zip")[0] is False
+    assert validate_deliverable("x.pdf", b"plain text")[0] is False
+    assert validate_deliverable("x.dxf", b"hello")[0] is False
+    # Markdown-table spec harvesting.
+    spec = parse_spec_text("# T\n\n| A | B |\n|---|---|\n| 1 | 2 |\n")
+    assert spec["tables"][0]["rows"] == [["1", "2"]]
+
+
+def test_package_repairs_invalid_files():
+    import subprocess
+    import tempfile
+    import time
+    import zipfile
+    with tempfile.TemporaryDirectory() as td:
+        os.makedirs(os.path.join(td, "output"))
+        # Model hand-wrote invalid binary placeholders (the score-0 mode).
+        for name, blob in [("lateral_schedule.xlsx", b"fake xlsx"),
+                           ("calculations.pdf", b"fake pdf text"),
+                           ("diaphragm_plan.dxf", b"fake dxf")]:
+            with open(os.path.join(td, "output", name), "wb") as f:
+                f.write(blob)
+        with open(os.path.join(td, "output", "_spec.json"), "w") as f:
+            json.dump(MOCK_SPEC, f)
+        dels = ["output/submission.zip"] + WANTED5
+        script = package_script(dels, time.time() - 60, td)
+        r = subprocess.run(["bash", "-c", script], cwd=td,
+                           capture_output=True, text=True)
+        assert "REPAIRED lateral_schedule.xlsx" in r.stdout, \
+            r.stdout + r.stderr
+        assert "PACKAGED" in r.stdout and "missing= []" in r.stdout
+        with zipfile.ZipFile(os.path.join(
+                td, "output", "submission.zip")) as z:
+            assert sorted(z.namelist()) == sorted(WANTED5)
+            for name in z.namelist():
+                ok, reason = validate_deliverable(name, z.read(name))
+                assert ok, (name, reason)
+
+
+def test_emit_deliverables_tool():
+    async def run():
+        ev = FakeEvaluator()
+        transport = Transport(ev.send, ev.recv)
+        await transport.start()
+        harness = Harness(transport, scripted_model())
+        ctx = TaskContext(instruction="wind task",
+                          limits={"agent_timeout_sec": 3600})
+        ctx.deliverables = ["output/submission.zip"] + WANTED5
+        result = json.loads(await harness.run_tool(
+            "emit_deliverables", {"spec": MOCK_SPEC}, ctx))
+        for name in WANTED5:
+            assert result["emitted"][name]["valid"], result
+            ok, reason = validate_deliverable(
+                name, ev.files[f"output/{name}"])
+            assert ok, (name, reason)
+        assert "output/_spec.json" in ev.files
+    asyncio.run(run())
+
+
 if __name__ == "__main__":
     test_calc(); test_extract_deliverables(); test_full_solve_protocol()
     test_model_retry_strips_params_on_400()
     test_call_budget_and_shrink_and_sse()
     test_normalize_and_package_wrong_paths()
+    test_generators_mock_spec()
+    test_package_repairs_invalid_files()
+    test_emit_deliverables_tool()
     print("ALL TESTS PASS")

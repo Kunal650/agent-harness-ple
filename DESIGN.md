@@ -290,3 +290,26 @@ Fallback 27 Dec unchanged.
 - Next lever is deliverable CONTENT validity: deterministic generators
   for xlsx/pdf/dxf/md from extracted numbers, or stronger model;
   more zip-path fixes will not move score.
+
+## Deterministic deliverable generators (2026-12-22)
+- Diagnosis from run 51073311817: zip location/names solved, score 0 =>
+  content/format validity. Weak models hand-writing xlsx/pdf/dxf as text
+  produce invalid placeholders.
+- Fix: new `emit_deliverables` tool — model emits structured JSON spec
+  (title/summary/key_results/sections/calculations/tables[{file,sheet,
+  columns,rows}]/drawing{lines,texts}/assumptions), code generates
+  valid files: xlsx via stdlib zip+XML (numeric cells numeric,
+  openpyxl-verified), minimal multi-page PDF, ASCII DXF LINE/TEXT,
+  md/csv/json. Spec saved to output/_spec.json; force-write logic and
+  worker prompts now steer to emit_deliverables, never hand-write binary.
+- Packaging validates every wanted file (parse-level: xlsx zip+sheet
+  XML+cells, pdf header/EOF/page-text, dxf ENTITIES/EOF/entities, text
+  length) and deterministically REPAIRS invalid/missing/tiny files from
+  _spec.json, else harvested md/txt notes (markdown tables parsed).
+  Generator source is embedded into the in-container packaging script.
+- Tests ALL PASS incl. mock-spec generation for all 5 wind deliverables,
+  invalid-placeholder repair end-to-end, emit tool protocol.
+- NO eval run after this fix on 2026-12-22: flash-lite free quota
+  (~500/day) already ~490 requests used by today's runs. Next: one run
+  wind budget<=40 on fresh quota (2026-12-23), check VALID/REPAIRED
+  packaging lines + score; batch only if score>0.
