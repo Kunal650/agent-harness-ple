@@ -87,7 +87,8 @@ print(model_path, os.path.getsize(model_path) / 1e9, "GB")
 
 # %% [markdown]
 # ## 3. Start llama-server with fresh random API key
-# Context 64k, 2 parallel slots (harness + judge), q8 KV cache,
+# Context 32k, 1 slot: 64k/2-slot session died mid-task 2026-12-22
+# (13 model calls then tunnel 502); smaller KV = less OOM/crash risk.
 # flash attention, all layers on GPU split across both T4s.
 
 # %%
@@ -99,7 +100,7 @@ server = subprocess.Popen(
      "--host", "127.0.0.1", "--port", "8000",
      "--api-key", API_KEY, "--jinja",
      "-ngl", "99", "--split-mode", "layer", "--tensor-split", "1,1",
-     "-c", "65536", "-np", "2", "--kv-unified",
+     "-c", "32768", "-np", "1", "--kv-unified",
      "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "-fa", "on",
      "--temp", "1.0", "--top-p", "0.95", "--top-k", "64"],
     stdout=open("/kaggle/working/llama-server.log", "w"),
@@ -199,5 +200,21 @@ while True:
         print(time.strftime("%H:%M:%S"), "server", urllib.request.urlopen(req, timeout=10).status,
               "| tunnel", BASE_URL, flush=True)
     except Exception as e:
-        print(time.strftime("%H:%M:%S"), "HEALTH FAIL", e, flush=True)
+        print(time.strftime("%H:%M:%S"), "HEALTH FAIL", e, "- restarting server", flush=True)
+        try:
+            server.terminate()
+        except Exception:
+            pass
+        server = subprocess.Popen(
+            ["/kaggle/working/llama.cpp/build/bin/llama-server",
+             "-m", model_path, "--alias", MODEL_NAME,
+             "--host", "127.0.0.1", "--port", "8000",
+             "--api-key", API_KEY, "--jinja",
+             "-ngl", "99", "--split-mode", "layer", "--tensor-split", "1,1",
+             "-c", "32768", "-np", "1", "--kv-unified",
+             "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "-fa", "on",
+             "--temp", "1.0", "--top-p", "0.95", "--top-k", "64"],
+            stdout=open("/kaggle/working/llama-server.log", "a"),
+            stderr=subprocess.STDOUT)
+        time.sleep(60)
     time.sleep(300)

@@ -183,3 +183,8 @@ Fallback 27 Dec unchanged.
 - Diagnostic rerun 51010390784 wind: agentlog root cause = model call HTTP 502 Bad Gateway after retries, model_calls=0, elapsed 135s of 21600s limit. Deliverable is output/submission.zip (xlsx/dxf/pdf/md inside) — zip discipline added. max_tokens 32000->8192, 502 payload-shrink retry, chat health check added.
 - Run 51012044863: models+chat health both HTTP 502 — Kaggle model session/tunnel DEAD. Score 0.0 again, model_calls=0. Kunal must restart Kaggle notebook session and update MODEL_BASE_URL/MODEL_API_KEY secrets before more dev runs.
 - Failure breakdown for writeup figures: 4 dev attempts, all score 0, all model-endpoint 502 (not engineering quality), 0 tool calls, 0 deliverables. Pipeline/protocol/grading validated; model serving is the blocker.
+
+## Restarted session run (2026-12-22)
+- Run 51015045506 wind: health models+chat HTTP 200, model_calls=13, in_tok=221878, elapsed 1075s, then model call 502, score 0.0, no deliverable. Root cause: context trim 720k chars (~180k tok) overflowed 64k dev-model ctx / server died mid-task.
+- Fix da652f7: trim default 160k chars, 502 retry trims to 80k, max_tokens 4096. Tests pass.
+- Retry run 51019431824: health models+chat HTTP 502, model_calls=0, score 0.0 — session/tunnel already dead. Notebook hardened: ctx 32k, 1 slot, keep-alive auto-restarts llama-server (same key/port). Kunal must restart notebook + update secrets again; then rerun wind, then batch.
