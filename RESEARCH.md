@@ -252,3 +252,29 @@ on this VM alone. Next actions in DESIGN.md Phase 2 update.
 - Fallback decision date remains 27 Dec: if kit-in-Actions approval or model
   hosting is not in place, writeup proceeds with mock/ablation evidence only
   and Stage 1 gate risk is high.
+
+## Phase 4 kit-real (2026-12-22, Kunal approved kit code in Actions)
+
+Review of pinned google-research/ple@5cf736f (plain-text read only locally):
+kit/check.py stages submission.yaml/model-settings/files/build/model/listen/
+smoke/mcp/cancel/artifacts; network = model endpoint via egress proxy +
+builder image pulls (debian:bookworm, astral uv, nodejs.org) + install-step
+internet; secret handling = env/env-file keys redacted in console/check.json,
+raw logs local only; HF_TOKEN read ONLY by eval/run.py (huggingface_hub
+snapshot_download of gated dataset), never by kit check. Dockerfiles:
+kit/builder (debian+uv+node), compose egress gost proxy. No telemetry/
+exfiltration endpoints seen in kit/*.py or eval/run.py grep review.
+Mitigations in workflow: exact SHA pin + HEAD verify, permissions
+contents:read, HF_TOKEN NOT passed to job, no artifact uploads, 45-min
+timeout, mock model endpoint only, sanitized stage summary.
+
+Workflow kit-real run 50993317764 PASS (4m0s)
+https://github.com/Kunal650/agent-harness-ple/actions/runs/50993317764
+Stages: validate ok (Neon) · models ok · build PASS (bundle 110 MiB, 20 s)
+· model PASS (mock via egress proxy) · listen PASS (1 s) · smoke PASS
+(hello.txt HELLO) · mcp PASS (secret_word -> mcp.txt) · artifacts WARN
+(none yet, expected). ready=false only because local copy declares
+openai-compatible/mock (own-model) + no artifacts/ — real entry unchanged.
+Next: Kaggle GPU model hosting session (see DESIGN Phase 4) overlapping
+Actions eval/run.py dev job with HF_TOKEN secret; smallest checks-graded
+dev task first; gated logs/artifacts never uploaded publicly.

@@ -149,3 +149,26 @@ Actions with HF_TOKEN secret, plus a Kaggle GPU model-hosting session
 (Gemma/gpt-oss + gate + tunnel) overlapping the Actions dev job; smallest
 checks-graded dev task first, logs sanitized, no public artifact uploads
 from gated data. Fallback decision 27 Dec if approval/hosting not ready.
+
+## Phase 4 update (2026-12-22 kit-real PASS)
+
+Official kit check passes end-to-end with mock endpoint (run 50993317764):
+build/model/listen/smoke/mcp PASS, artifacts WARN (none yet). Harness
+protocol is evaluator-compatible. Remaining for real dev artifacts:
+1. Kaggle GPU notebook session (Kunal starts, ~30 GPU h/week quota):
+   serve Gemma 4 26B-it or gpt-oss-120b quantized (GGUF Q4) via
+   llama-server OpenAI-compatible on T4x2, auth gate (random bearer key
+   generated in-session, stored as GitHub secret MODEL_API_KEY by Kunal),
+   encrypted tunnel (cloudflared/ngrok free) exposing https URL.
+   Notebook must stay running during Actions job; plan 2-3 h overlap
+   windows, smallest checks-graded dev task first (~30-60 min), then
+   matrix batches. Judge endpoint = same model (documented).
+2. Actions eval workflow (next build): pinned kit, HF_TOKEN +
+   MODEL_API_KEY secrets, entry copy openai-compatible/<model> +
+   --model-base-url <tunnel>/v1, eval/run.py single task, sanitized
+   summary only, artifacts downloaded in-job and committed only as
+   competition requires (no public log upload of task content).
+3. Kunal steps: start Kaggle GPU session + tunnel when asked (one
+   session at a time), paste tunnel URL + key into GitHub secrets
+   (never chat), final submit click target 4 Jan.
+Fallback 27 Dec unchanged.
