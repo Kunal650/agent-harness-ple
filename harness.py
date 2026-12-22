@@ -300,6 +300,11 @@ class ModelClient:
                         "function": {"name": "", "arguments": ""}})
                     if tc.get("id"):
                         slot["id"] = tc["id"]
+                    # Gemini 3 requires thought_signature echoed back on
+                    # functionCall parts (extra_content.google.*).
+                    for k in ("extra_content", "thought_signature"):
+                        if tc.get(k) is not None:
+                            slot[k] = tc[k]
                     fn = tc.get("function") or {}
                     slot["function"]["name"] += fn.get("name") or ""
                     slot["function"]["arguments"] += fn.get("arguments") or ""
@@ -573,7 +578,8 @@ class Harness:
                 "output_tokens": self.model.usage.output_tokens,
                 "cache_read_tokens": self.model.usage.cache_read_tokens})
             messages.append({k: v for k, v in msg.items()
-                             if k in ("role", "content", "tool_calls")})
+                             if k in ("role", "content", "tool_calls",
+                                      "extra_content")})
             calls = msg.get("tool_calls") or []
             if not calls:
                 if tool_calls_made < min_tool_calls and nudges < 3:

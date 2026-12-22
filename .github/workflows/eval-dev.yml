@@ -139,7 +139,9 @@ jobs:
               pace = "4.5" if "flash-lite" in model else "13"
               env = (f'  HARNESS_CALL_BUDGET: "{os.environ["CALL_BUDGET"]}"\n'
                      f'  HARNESS_MIN_INTERVAL_SEC: "{pace}"\n'
-                     '  HARNESS_STREAM: "1"\n'
+                     # Non-streaming: Gemini 3 thought_signature must be
+                     # echoed on functionCall parts; SSE assembly can drop it.
+                     '  HARNESS_STREAM: "0"\n'
                      '  HARNESS_MAX_TOKENS: "4096"\n'
                      '  HARNESS_MAX_CONTEXT_CHARS: "45000"\n')
               t = re.sub(r"^model_api:.*$",
