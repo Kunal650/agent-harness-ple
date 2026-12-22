@@ -203,14 +203,25 @@ class ModelClient:
                 resp = self._send(payload, timeout)
                 break
             except urllib.error.HTTPError as exc:
-                last_err = exc
+                try:
+                    body = exc.read().decode(errors="replace")[:600]
+                except Exception:
+                    body = ""
+                last_err = RuntimeError(f"HTTP {exc.code}: {body}")
                 if exc.code == 400 and attempt == 0:
-                    # Strip optional params once; never retry 400 unchanged.
+                    # Strip optional params; never retry 400 unchanged.
                     payload.pop("reasoning_effort", None)
+                    payload.pop("stream", None)
+                    payload.pop("tool_choice", None)
                     payload["max_tokens"] = min(max_tokens, 4096)
                     continue
+                if exc.code == 400 and attempt == 1:
+                    # Some OpenAI-compat endpoints reject max_tokens name.
+                    payload["max_completion_tokens"] = payload.pop(
+                        "max_tokens", 4096)
+                    continue
                 if exc.code not in (408, 429, 500, 502, 503, 504):
-                    raise
+                    raise last_err
                 if exc.code == 429:
                     # Rate limit: honour Retry-After, else long backoff.
                     # Do not shrink payload; quota, not size, is the issue.

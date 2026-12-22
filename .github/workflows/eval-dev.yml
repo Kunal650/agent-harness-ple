@@ -99,6 +99,15 @@ jobs:
             grep -q "$GEMINI_MODEL" /tmp/models.json \
               && echo "model $GEMINI_MODEL listed" \
               || echo "WARNING model $GEMINI_MODEL not in list (check AI Studio)"
+            # Tiny generation probe (1 quota request): catches model-name /
+            # param incompatibility before the real task burns attempts.
+            code=$(curl -s -o /tmp/probe.json -w "%{http_code}" \
+              -H "Authorization: Bearer $GEMINI_API_KEY" \
+              -H "Content-Type: application/json" \
+              -d "{\"model\":\"$GEMINI_MODEL\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply OK\"}],\"max_tokens\":16}" \
+              "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
+            echo "gemini chat probe HTTP $code"
+            if [ "$code" != "200" ]; then head -c 600 /tmp/probe.json; echo; fi
           else
             curl -s -o /dev/null -w "models endpoint HTTP %{http_code}\n" \
               -H "Authorization: Bearer $MODEL_API_KEY" "$MODEL_BASE_URL/models"
