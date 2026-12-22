@@ -36,16 +36,42 @@ assert os.path.exists("/dev/nvidia0"), "GPU not enabled: Settings > Accelerator 
 # ## 1. Build llama.cpp (CUDA, T4 = sm_75) — ~5-10 min first run
 
 # %%
-import subprocess, os
+import subprocess, os, shutil
 os.chdir("/kaggle/working")
+# FIX 2026-12-22: Kaggle CUDA 13.0.88 cmake fails with
+# "Target ggml-cuda links to CUDA::cuda_driver but target was not found"
+# because FindCUDAToolkit only creates that target when the driver stub
+# libcuda.so is found. GGML_CUDA_NO_VMM=ON skips linking cuda_driver
+# entirely (VMM not needed on T4). Fallback B adds stub library path.
 if not os.path.exists("llama.cpp/build/bin/llama-server"):
-    subprocess.run(["git", "clone", "--depth", "1",
-                    "https://github.com/ggml-org/llama.cpp"], check=True)
-    subprocess.run(["cmake", "-S", "llama.cpp", "-B", "llama.cpp/build",
-                    "-DGGML_CUDA=ON", "-DCMAKE_CUDA_ARCHITECTURES=75",
-                    "-DLLAMA_CURL=ON"], check=True)
-    subprocess.run(["cmake", "--build", "llama.cpp/build", "--config", "Release",
-                    "-j", "4", "--target", "llama-server"], check=True)
+    if not os.path.exists("llama.cpp/CMakeLists.txt"):
+        subprocess.run(["git", "clone", "--depth", "1",
+                        "https://github.com/ggml-org/llama.cpp"], check=True)
+    attempts = [
+        ["-DGGML_CUDA=ON", "-DCMAKE_CUDA_ARCHITECTURES=75",
+         "-DGGML_CUDA_NO_VMM=ON", "-DBUILD_SHARED_LIBS=OFF",
+         "-DLLAMA_CURL=ON", "-DCMAKE_BUILD_TYPE=Release"],
+        ["-DGGML_CUDA=ON", "-DCMAKE_CUDA_ARCHITECTURES=75",
+         "-DBUILD_SHARED_LIBS=OFF", "-DLLAMA_CURL=ON",
+         "-DCMAKE_BUILD_TYPE=Release",
+         "-DCMAKE_LIBRARY_PATH=/usr/local/cuda/lib64/stubs;/usr/local/cuda/targets/x86_64-linux/lib/stubs",
+         "-DCMAKE_EXE_LINKER_FLAGS=-L/usr/local/cuda/lib64/stubs"],
+    ]
+    built = False
+    for i, flags in enumerate(attempts):
+        shutil.rmtree("llama.cpp/build", ignore_errors=True)
+        print(f"cmake attempt {i+1}:", flags)
+        r = subprocess.run(["cmake", "-S", "llama.cpp", "-B", "llama.cpp/build"] + flags)
+        if r.returncode != 0:
+            print(f"attempt {i+1} configure failed, trying next")
+            continue
+        r = subprocess.run(["cmake", "--build", "llama.cpp/build", "--config", "Release",
+                            "-j", "4", "--target", "llama-server"])
+        if r.returncode == 0 and os.path.exists("llama.cpp/build/bin/llama-server"):
+            built = True
+            break
+        print(f"attempt {i+1} build failed, trying next")
+    assert built, "llama.cpp build failed both attempts; send Muse the log above"
 print("llama-server ready")
 
 # %% [markdown]
