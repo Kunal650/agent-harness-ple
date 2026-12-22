@@ -1,6 +1,14 @@
 name: eval-dev
-# Real PLE dev-task run: pinned kit eval/run.py against self-hosted model
-# (Kaggle GPU notebook + tunnel; secrets MODEL_BASE_URL/MODEL_API_KEY)
+# Real PLE dev-task run: pinned kit eval/run.py against a dev model.
+# model_source=tunnel: self-hosted Kaggle GPU + tunnel
+#   (secrets MODEL_BASE_URL/MODEL_API_KEY).
+# model_source=gemini-api: Kunal's personal FREE Gemini API key
+#   (secret GEMINI_API_KEY), OpenAI-compatible endpoint, documented
+#   personal-model artifacts per competition rules. Free-tier guard:
+#   <=18 harness attempts/task, paced under RPM, small payloads.
+#   Default gemini-3.5-flash-lite (~500 req/day free) over
+#   gemini-3.8-flash / gemini-4-hydrogen (~20/day: one task + judge
+#   + retries would exhaust the day).
 # and gated dataset (secret HF_TOKEN). Kunal approved kit code 2026-12-22.
 # Gated-data safety: NO artifact uploads, NO raw logs printed. Only a
 # sanitized score summary (task id / score / status) is echoed.
@@ -16,6 +24,23 @@ on:
         description: "Tasks in parallel (Actions runner: keep 1)"
         required: false
         default: "1"
+      model_source:
+        description: "Dev model source"
+        required: false
+        default: "gemini-api"
+        type: choice
+        options: ["gemini-api", "tunnel"]
+      gemini_model:
+        description: "Free Gemini model (gemini-api only)"
+        required: false
+        default: "gemini-3.5-flash-lite"
+        type: choice
+        options: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
+                  "gemini-3.8-flash", "gemini-4-hydrogen"]
+      call_budget:
+        description: "Max harness model attempts per task (free tier, max 18)"
+        required: false
+        default: "18"
 permissions:
   contents: read
 env:
@@ -40,38 +65,88 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           MODEL_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
           MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODEL_SOURCE: ${{ inputs.model_source }}
+          CALL_BUDGET: ${{ inputs.call_budget }}
         run: |
-          for v in HF_TOKEN MODEL_BASE_URL MODEL_API_KEY; do
+          if [ "$MODEL_SOURCE" = "gemini-api" ]; then
+            vars="HF_TOKEN GEMINI_API_KEY"
+            case "$CALL_BUDGET" in ''|*[!0-9]*) echo "call_budget not a number"; exit 1;; esac
+            if [ "$CALL_BUDGET" -lt 1 ] || [ "$CALL_BUDGET" -gt 18 ]; then
+              echo "call_budget must be 1..18 for free tier"; exit 1; fi
+          else
+            vars="HF_TOKEN MODEL_BASE_URL MODEL_API_KEY"
+          fi
+          for v in $vars; do
             if [ -z "${!v}" ]; then echo "MISSING secret: $v"; exit 1; fi
             echo "$v present"
           done
-      - name: Model endpoint health (via tunnel)
+      - name: Model endpoint health
         env:
+          MODEL_SOURCE: ${{ inputs.model_source }}
+          GEMINI_MODEL: ${{ inputs.gemini_model }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MODEL_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
           MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
         run: |
-          curl -s -o /dev/null -w "models endpoint HTTP %{http_code}\n" \
-            -H "Authorization: Bearer $MODEL_API_KEY" "$MODEL_BASE_URL/models"
-          curl -s -o /dev/null -w "chat endpoint HTTP %{http_code}\n" --max-time 300 \
-            -H "Authorization: Bearer $MODEL_API_KEY" -H "Content-Type: application/json" \
-            -d '{"model":"qwen3-14b","messages":[{"role":"user","content":"Reply OK"}],"max_tokens":16}' \
-            "$MODEL_BASE_URL/chat/completions"
+          if [ "$MODEL_SOURCE" = "gemini-api" ]; then
+            # Models list only: no generation request, saves free quota.
+            code=$(curl -s -o /tmp/models.json -w "%{http_code}" \
+              -H "Authorization: Bearer $GEMINI_API_KEY" \
+              "https://generativelanguage.googleapis.com/v1beta/openai/models")
+            echo "gemini models endpoint HTTP $code"
+            test "$code" = "200"
+            grep -q "$GEMINI_MODEL" /tmp/models.json \
+              && echo "model $GEMINI_MODEL listed" \
+              || echo "WARNING model $GEMINI_MODEL not in list (check AI Studio)"
+          else
+            curl -s -o /dev/null -w "models endpoint HTTP %{http_code}\n" \
+              -H "Authorization: Bearer $MODEL_API_KEY" "$MODEL_BASE_URL/models"
+            curl -s -o /dev/null -w "chat endpoint HTTP %{http_code}\n" --max-time 300 \
+              -H "Authorization: Bearer $MODEL_API_KEY" -H "Content-Type: application/json" \
+              -d '{"model":"qwen3-14b","messages":[{"role":"user","content":"Reply OK"}],"max_tokens":16}' \
+              "$MODEL_BASE_URL/chat/completions"
+          fi
       - name: Clone kit at pinned commit and verify HEAD
         run: |
           git clone --filter=blob:none "$KIT_REPO" /tmp/ple-kit
           cd /tmp/ple-kit && git checkout "$KIT_SHA"
           test "$(git rev-parse HEAD)" = "$KIT_SHA"
       - name: Prepare local-model entry copy
+        env:
+          MODEL_SOURCE: ${{ inputs.model_source }}
+          GEMINI_MODEL: ${{ inputs.gemini_model }}
+          CALL_BUDGET: ${{ inputs.call_budget }}
         run: |
           rm -rf /tmp/entry-local && cp -r "$GITHUB_WORKSPACE" /tmp/entry-local
           cd /tmp/entry-local
           python3 - <<'PY'
-          import pathlib, re
+          import os, pathlib, re
           p = pathlib.Path("submission.yaml"); t = p.read_text()
-          t = re.sub(r"^model_api:.*$", "model_api: openai-compatible/qwen3-14b", t, flags=re.M)
-          t = t.replace("model_api: openai-compatible/qwen3-14b\n",
-                        "model_api: openai-compatible/qwen3-14b\nmodel_base_url: https://example.com/v1\n")
+          if os.environ["MODEL_SOURCE"] == "gemini-api":
+              model = os.environ["GEMINI_MODEL"]
+              base = "https://generativelanguage.googleapis.com/v1beta/openai"
+              # Flash/Hydrogen free = 5 RPM -> 13s pace; Lite = 15 RPM -> 4.5s.
+              pace = "4.5" if "flash-lite" in model else "13"
+              env = (f'  HARNESS_CALL_BUDGET: "{os.environ["CALL_BUDGET"]}"\n'
+                     f'  HARNESS_MIN_INTERVAL_SEC: "{pace}"\n'
+                     '  HARNESS_STREAM: "1"\n'
+                     '  HARNESS_MAX_TOKENS: "4096"\n'
+                     '  HARNESS_MAX_CONTEXT_CHARS: "45000"\n')
+              t = re.sub(r"^model_api:.*$",
+                         f"model_api: openai-compatible/{model}", t, flags=re.M)
+              t = t.replace(f"model_api: openai-compatible/{model}\n",
+                            f"model_api: openai-compatible/{model}\n"
+                            f"model_base_url: {base}\n")
+              t = t.rstrip("\n") + "\n" + env
+          else:
+              t = re.sub(r"^model_api:.*$",
+                         "model_api: openai-compatible/qwen3-14b", t, flags=re.M)
+              t = t.replace("model_api: openai-compatible/qwen3-14b\n",
+                            "model_api: openai-compatible/qwen3-14b\n"
+                            "model_base_url: https://example.com/v1\n")
           p.write_text(t)
+          print(p.read_text())
           PY
           git add -A
           git -c user.name=ci -c user.email=ci@example.com commit -qm "local model copy (CI only)" || true
@@ -79,12 +154,25 @@ jobs:
         working-directory: /tmp/ple-kit
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
-          MODEL_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
-          JUDGE_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
-          JUDGE_API_KEY: ${{ secrets.MODEL_API_KEY }}
-          JUDGE_MODEL: qwen3-14b
+          MODEL_SOURCE: ${{ inputs.model_source }}
+          GEMINI_MODEL: ${{ inputs.gemini_model }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TUNNEL_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
+          TUNNEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
         run: |
+          if [ "$MODEL_SOURCE" = "gemini-api" ]; then
+            export MODEL_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai"
+            export MODEL_API_KEY="$GEMINI_API_KEY"
+            export JUDGE_BASE_URL="$MODEL_BASE_URL"
+            export JUDGE_API_KEY="$GEMINI_API_KEY"
+            export JUDGE_MODEL="$GEMINI_MODEL"
+          else
+            export MODEL_BASE_URL="$TUNNEL_BASE_URL"
+            export MODEL_API_KEY="$TUNNEL_API_KEY"
+            export JUDGE_BASE_URL="$TUNNEL_BASE_URL"
+            export JUDGE_API_KEY="$TUNNEL_API_KEY"
+            export JUDGE_MODEL="qwen3-14b"
+          fi
           set +e
           uv run python eval/run.py /tmp/entry-local \
             --model-base-url "$MODEL_BASE_URL" \

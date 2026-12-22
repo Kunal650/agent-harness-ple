@@ -1,3 +1,40 @@
+# Kunal steps — Gemini free API key (NAYA raasta, pehle ye karo)
+
+Goal: Kaggle notebook/tunnel band. Ab dev task Google ke free Gemini API
+se chalega. Paisa: ₹0. Time: ~5 minute. Notebook chalane ki zaroorat nahi.
+
+## Step 1 — Google AI Studio mein free API key banao
+1. Browser mein **aistudio.google.com** kholo, apne Google account se login karo.
+2. Left side **Get API key** (ya **API keys**) par click karo.
+3. **Create API key** dabao. Agar project choose karne ko bole toh
+   **Create API key in new project** choose karo.
+4. ⚠️ **Billing enable MAT karo.** Card/billing maange toh ruk jao,
+   Muse ko batao. Free tier bina card ke chalta hai.
+5. Key copy karo (lambi si string hogi).
+
+## Step 2 — Key GitHub secret mein dalo
+1. GitHub kholo: repo **Kunal650/agent-harness-ple** → **Settings** →
+   **Secrets and variables** → **Actions**.
+2. **New repository secret** → Name: `GEMINI_API_KEY` →
+   Secret: copy ki hui key paste → **Add secret**.
+3. ⚠️ Key chat mein kabhi mat bhejna. Sirf GitHub secret mein dalna hai.
+
+## Step 3 — Muse ko bolo "done"
+Bas itna likho: **done**. Muse GitHub Actions par dev task chalayega
+(model: Gemini 3.5 Flash-Lite free, max 18 model calls/task).
+
+## Sach jaan lo (free tier)
+- Flash-Lite free: ~500 requests/day. Flash/Hydrogen free: sirf ~20/day,
+  isliye default Flash-Lite hai.
+- Google free tier ka content apne products improve karne mein use kar
+  sakta hai. Competition rules personal API key se dev artifacts allow
+  karte hain aur writeup mein model document hoga, lekin ye trade-off
+  tumhara decision hai — dikkat ho toh Muse ko bolo, key mat banao.
+- Key kabhi leak ho jaye toh AI Studio se delete karke nayi bana lena.
+
+---
+# Purana raasta — Kaggle model hosting (ab zaroorat nahi)
+
 # Kunal steps — model hosting (Hinglish, simple)
 
 Goal: Kaggle GPU par free model chalana, taaki GitHub Actions asli dev task run kar sake.

@@ -291,3 +291,20 @@ dev task first; gated logs/artifacts never uploaded publicly.
   q4_0 KV; dual tunnel localhost.run + cloudflared fallback.
   eval-dev entry/judge renamed qwen3-14b.
 - 2026-12-22 Qwen3-14B run 51052420859: health 200/200, model_calls=0, elapsed 442s, 502 after retries, score 0.0, no submission.zip. No batch.
+
+## Gemini free API dev path (2026-12-22, Kunal: "kuch to kro")
+- Tunnel serving abandoned after repeated 502 deaths (Gemma 26B, Qwen3-14B).
+  New dev model source: Kunal's personal FREE Gemini API key (secret
+  GEMINI_API_KEY), OpenAI-compatible endpoint
+  https://generativelanguage.googleapis.com/v1beta/openai, documented
+  personal-model artifacts per rules. Judge = same model.
+- Model choice: default gemini-3.5-flash-lite (~500 req/day, 15 RPM free)
+  NOT gemini-3.8-flash/gemini-4-hydrogen (~20/day, 5 RPM — one task +
+  judge + retries exhausts the day). Workflow input can switch model.
+- Guardrails: harness attempts cap <=18/task (retries count), pacing
+  4.5s Lite / 13s Flash, streaming SSE, max_tokens 4096, context
+  shrink 45k chars before first send, 429 Retry-After backoff.
+  Phase budgets at cap: planner 3 / worker 11 / verifier 2 / fix 2.
+- Trade-off flagged to Kunal: free-tier content may be used by Google
+  to improve products; no billing to enable. Declared Stage-2 model
+  remains google-cloud/gemini-4-neon.

@@ -115,22 +115,82 @@ class Usage:
     calls: int = 0
 
 
+class CallBudgetExhausted(RuntimeError):
+    """Raised before a model request that would exceed the call cap."""
+
+
 class ModelClient:
-    """OpenAI-compatible chat completions over urllib (proxy env honoured)."""
+    """OpenAI-compatible chat completions over urllib (proxy env honoured).
+
+    Free-tier guardrails (env, all optional; unset = Stage-2 behaviour):
+    HARNESS_CALL_BUDGET caps HTTP attempts (retries count: they consume
+    quota), HARNESS_MIN_INTERVAL_SEC paces requests under RPM limits,
+    HARNESS_STREAM=1 requests SSE streaming, HARNESS_MAX_TOKENS caps
+    output, HARNESS_MAX_CONTEXT_CHARS shrinks payloads before first send.
+    """
 
     def __init__(self, base_url=None, api_key=None, model=None, opener=None):
         self.base_url = (base_url or os.environ.get("MODEL_BASE_URL")
                          or os.environ.get("OPENAI_BASE_URL", "")).rstrip("/")
         self.api_key = api_key or os.environ.get("MODEL_API_KEY") \
-            or os.environ.get("OPENAI_API_KEY", "")
+            or os.environ.get("OPENAI_API_KEY", "") \
+            or os.environ.get("GEMINI_API_KEY", "")
         self.model = model or os.environ.get("MODEL_NAME", "")
         self.usage = Usage()
+        self.attempts = 0
+        self.call_budget = int(os.environ.get("HARNESS_CALL_BUDGET", "0"))
+        self.min_interval = float(
+            os.environ.get("HARNESS_MIN_INTERVAL_SEC", "0"))
+        self.stream = os.environ.get("HARNESS_STREAM", "") == "1"
+        self._last_attempt = 0.0
         self._opener = opener  # injectable for tests: fn(payload)->dict
+
+    def _pace_and_count(self):
+        if self.call_budget and self.attempts >= self.call_budget:
+            raise CallBudgetExhausted(
+                f"model call budget exhausted ({self.call_budget} attempts)")
+        wait = self.min_interval - (time.time() - self._last_attempt)
+        if self._last_attempt and wait > 0:
+            time.sleep(wait)
+        self.attempts += 1
+        self._last_attempt = time.time()
+
+    @staticmethod
+    def _shrink(payload, max_chars):
+        """Shrink before first send: oldest tool results first, then
+        head+tail any oversized non-system message. System + last
+        message structure preserved."""
+        msgs = payload.get("messages") or []
+        def total():
+            return sum(len(str(m.get("content") or "")) for m in msgs)
+        i = 1
+        while total() > max_chars and i < len(msgs) - 4:
+            c = str(msgs[i].get("content") or "")
+            if msgs[i].get("role") == "tool" and len(c) > 400:
+                msgs[i] = {**msgs[i], "content": "[trimmed: context cap]"}
+            i += 1
+        for m in msgs[1:]:
+            c = str(m.get("content") or "")
+            if total() <= max_chars:
+                break
+            if len(c) > 6000:
+                keep = max(2000, len(c) - (total() - max_chars))
+                half = keep // 2
+                m["content"] = (c[:half] + "\n...[trimmed: context cap]...\n"
+                                + c[-half:])
+        return payload
 
     def chat(self, messages, tools=None, reasoning_effort="high",
              max_tokens=4096, timeout=600):
-        payload = {"model": self.model, "messages": messages,
+        cap = int(os.environ.get("HARNESS_MAX_TOKENS", "0"))
+        if cap:
+            max_tokens = min(max_tokens, cap)
+        payload = {"model": self.model, "messages": [dict(m) for m in messages],
                    "max_tokens": max_tokens}
+        if self.stream:
+            payload["stream"] = True
+        self._shrink(payload, int(os.environ.get(
+            "HARNESS_MAX_CONTEXT_CHARS", "70000")))
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
@@ -138,6 +198,7 @@ class ModelClient:
             payload["reasoning_effort"] = reasoning_effort
         last_err = None
         for attempt in range(5):
+            self._pace_and_count()
             try:
                 resp = self._send(payload, timeout)
                 break
@@ -150,6 +211,16 @@ class ModelClient:
                     continue
                 if exc.code not in (408, 429, 500, 502, 503, 504):
                     raise
+                if exc.code == 429:
+                    # Rate limit: honour Retry-After, else long backoff.
+                    # Do not shrink payload; quota, not size, is the issue.
+                    ra = exc.headers.get("Retry-After") if exc.headers else None
+                    try:
+                        delay = min(300, float(ra)) if ra else 0
+                    except ValueError:
+                        delay = 0
+                    time.sleep(delay or min(240, 30 * 2 ** attempt))
+                    continue
                 # Tunnel/local-server 502s on large requests: shrink payload.
                 payload.pop("reasoning_effort", None)
                 payload["max_tokens"] = max(1024, payload.get("max_tokens", 4096) // 2)
@@ -187,7 +258,44 @@ class ModelClient:
             headers={"Content-Type": "application/json",
                      "Authorization": f"Bearer {self.api_key}"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
+            if payload.get("stream"):
+                return self._parse_sse(r)
             return json.loads(r.read().decode())
+
+    @staticmethod
+    def _parse_sse(lines):
+        """Assemble an OpenAI-style SSE stream into a normal response."""
+        content, tool_calls, usage = "", {}, {}
+        for raw in lines:
+            line = raw.decode(errors="replace").strip() \
+                if isinstance(raw, bytes) else str(raw).strip()
+            if not line.startswith("data:"):
+                continue
+            data = line[5:].strip()
+            if data == "[DONE]":
+                break
+            try:
+                chunk = json.loads(data)
+            except json.JSONDecodeError:
+                continue
+            if chunk.get("usage"):
+                usage = chunk["usage"]
+            for choice in chunk.get("choices") or []:
+                delta = choice.get("delta") or choice.get("message") or {}
+                content += delta.get("content") or ""
+                for tc in delta.get("tool_calls") or []:
+                    slot = tool_calls.setdefault(tc.get("index", 0), {
+                        "id": "", "type": "function",
+                        "function": {"name": "", "arguments": ""}})
+                    if tc.get("id"):
+                        slot["id"] = tc["id"]
+                    fn = tc.get("function") or {}
+                    slot["function"]["name"] += fn.get("name") or ""
+                    slot["function"]["arguments"] += fn.get("arguments") or ""
+        msg = {"role": "assistant", "content": content}
+        if tool_calls:
+            msg["tool_calls"] = [tool_calls[k] for k in sorted(tool_calls)]
+        return {"choices": [{"message": msg}], "usage": usage}
 
 
 # --------------------------------------------------------------- transport
@@ -363,6 +471,15 @@ class Harness:
         self.phase_usage = {}
         self.min_tool_calls = {"planner": 3, "worker": 15,
                                "verifier": 3, "fix": 5}
+        # Free-tier mode: total cap <=18 attempts/task. Scale phase
+        # budgets so planner+worker+verifier+fix fits the cap and
+        # deliverable-first worker turns get the majority.
+        cap = int(os.environ.get("HARNESS_CALL_BUDGET", "0"))
+        if cap and cap <= 18 and budgets is None:
+            self.budgets = {"planner": 3, "worker": max(6, cap - 7),
+                            "verifier": 2, "fix": 2}
+            self.min_tool_calls = {"planner": 2, "worker": 6,
+                                   "verifier": 1, "fix": 2}
 
     # -- tool execution -------------------------------------------------
     async def run_tool(self, name, args, ctx: TaskContext) -> str:

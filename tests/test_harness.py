@@ -7,7 +7,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from harness import (Harness, ModelClient, TaskContext, Transport, calc,
+from harness import (CallBudgetExhausted, Harness, ModelClient,
+                     TaskContext, Transport, calc,
                      extract_deliverables)
 
 
@@ -129,7 +130,45 @@ def test_model_retry_strips_params_on_400():
     assert "reasoning_effort" in calls[0] and "reasoning_effort" not in calls[1]
 
 
+def test_call_budget_and_shrink_and_sse():
+    import os
+    os.environ["HARNESS_CALL_BUDGET"] = "2"
+    try:
+        m = ModelClient(model="mock", opener=lambda payload: {
+            "choices": [{"message": {"role": "assistant", "content": "ok"}}],
+            "usage": {}})
+        m.chat([{"role": "user", "content": "x" * 90000}])
+        m.chat([{"role": "user", "content": "hi"}])
+        try:
+            m.chat([{"role": "user", "content": "hi"}])
+            raise AssertionError("budget not enforced")
+        except CallBudgetExhausted:
+            pass
+        assert m.attempts == 2
+    finally:
+        del os.environ["HARNESS_CALL_BUDGET"]
+    payload = {"messages": [{"role": "system", "content": "s"},
+                            {"role": "user", "content": "y" * 50000}]}
+    ModelClient._shrink(payload, 10000)
+    assert sum(len(m["content"]) for m in payload["messages"]) <= 11000
+    chunks = [
+        {"choices": [{"delta": {"content": "Hel"}}]},
+        {"choices": [{"delta": {"content": "lo", "tool_calls": [
+            {"index": 0, "id": "c1", "function": {
+                "name": "bash", "arguments": '{"command": "ls"}'}}]}}],
+         "usage": {"prompt_tokens": 5, "completion_tokens": 2}},
+    ]
+    sse = [("data: " + json.dumps(c)).encode() for c in chunks]
+    sse.append(b"data: [DONE]")
+    resp = ModelClient._parse_sse(sse)
+    msg = resp["choices"][0]["message"]
+    assert msg["content"] == "Hello"
+    assert msg["tool_calls"][0]["function"]["name"] == "bash"
+    assert resp["usage"]["prompt_tokens"] == 5
+
+
 if __name__ == "__main__":
     test_calc(); test_extract_deliverables(); test_full_solve_protocol()
     test_model_retry_strips_params_on_400()
+    test_call_budget_and_shrink_and_sse()
     print("ALL TESTS PASS")
