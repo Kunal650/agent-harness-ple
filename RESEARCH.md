@@ -285,3 +285,4 @@ dev task first; gated logs/artifacts never uploaded publicly.
 - 2026-12-22 restarted session: run 51015045506 health 200, 13 calls, then 502 (context overflow); retry 51019431824 health 502 session dead. Fixes: harness trim 160k chars, notebook ctx 32k/1 slot + server auto-restart.
 - 2026-12-22 hardened run 51021826304: health 200, 10 calls, 502 at 388s, score 0 (160k-char trim > 32k ctx). Fix trim 70k chars b29812d. Retry 51024320760 health 502 session dead, score 0.
 - 2026-12-22 final restart run 51028338487: health 200, 13 calls, 115356 in-tok, 613s, then 502, score 0, no submission.zip. Dev runs STOPPED by decision; fallback = failure-analysis writeup + mock/kit evidence, no further Kunal restarts.
+- 2026-12-22 Kunal-requested retry run 51036088000: health 200, 13 model calls, 174240 in-tok, 813s, then 502, score 0.0, no submission.zip. No batch; fallback failure-analysis writeup stands.

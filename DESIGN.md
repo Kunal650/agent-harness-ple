@@ -202,3 +202,7 @@ Fallback 27 Dec unchanged.
   2. Figures: architecture, score-vs-cost (dev attempts + published model prices/Neon rationale), failure breakdown (502/context/no-deliverable counts).
   3. Artifacts: submit harness code + mock/kit artifacts honestly labelled; document dev model mismatch per rules. Stage 1 gate risk high, stated plainly.
   4. Remaining: writeup ≤2000 words, 3 figures, cover, final kit validate, Kunal review + submit target 4 Jan. No more model-hosting restarts unless Kunal himself offers.
+
+## Kunal-requested retry run (2026-12-22)
+- Secrets updated 10:37 UTC. Run 51036088000 wind-diaphragm-shear trials=1: health models+chat HTTP 200, job success 17m12s, model_calls=13, in_tok=174240, out_tok=8581, elapsed_s=813, then model call HTTP 502 after retries, score 0.0, status ok. Deliverables only capture.json + final_message.md, no submission.zip.
+- No batch run (sustained+deliverable condition failed). Pattern unchanged: ~13 calls then tunnel/server 502. Fallback writeup plan stands; no further restarts unless Kunal offers.
