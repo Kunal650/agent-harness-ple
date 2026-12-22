@@ -1,0 +1,140 @@
+# Design — Dost Engineering Harness (PLE entry)
+
+Goal: maximise Stage 1 writeup score (gate: top 100 of ~394 teams) and, if through,
+Stage 2 mean score on the performance–cost Pareto frontier (qualify ≥0.138).
+Frontier native harnesses score ~0.48–0.51; a disciplined cheap-model harness that
+always delivers files + done, never crashes, and controls context cost is the play.
+Zero budget: no paid APIs locally; evaluator supplies model key in Stage 2.
+
+## Model choice (provisional, revisit after cost formula + dev runs)
+
+`google-cloud/gemini-3.8-flash` — cheapest strong tier, automatic prompt caching
+(no cache-mark bookkeeping like Claude), 1M-class context, tool calling, and the
+kit's own `minimal` sample defaults to it. Pareto ranking rewards low cost at equal
+score; Opus/Neon likely score higher but at many× token price. Cross-model rubric
+(15 pts) needs a second model on dev set anyway — plan Flash vs one open-weight
+(glm-5.2 or gpt-oss-120b) comparison if a free local path exists.
+Reasoning effort: `high` for planner/verifier turns, `medium` for worker bulk turns
+(cost lever; ablate on dev set for Efficiency rubric).
+
+## Architecture (3 roles, fresh contexts — plan-verify pattern, own implementation)
+
+1. **Planner** (read-only tools: bash/read/mcp-list): read instruction twice, inventory
+   workdir (find + file types + sizes), extract deliverables table (exact paths,
+   formats, units, code clauses), inputs map, method per deliverable, verification
+   checks. Writes plan to task workdir `_plan.md` via worker later (planner itself
+   read-only). Budget ≤8% of task time or 25 model calls.
+2. **Worker** (all tools): executes plan in small verified steps. Rules baked into
+   prompt: write an initial deliverable early (skeleton with correct path/format),
+   then refine; every number via `calc` tool or a script file (never mental math);
+   state units in every intermediate; keep a `_notes.md` assumption/constraint
+   register; re-read deliverable spec before final write. Budget: until 22% time left.
+3. **Verifier** (read-only, fresh context: instruction + plan + worker summary only):
+   independently checks deliverable existence/paths/formats, re-derives 3–5 key
+   numbers with calc, checks hard constraints + units + sign conventions, returns
+   PASS or numbered issues. Fix rounds ≤2, each ≤10% time. Verifier never sees worker
+   reasoning (avoids rubber-stamping).
+
+## Tools exposed to model
+
+- `bash` — exec in task container (timeout param, output truncated head+tail 30 KB
+  to model; full output stays in container files).
+- `read_file` / `write_file` — base64 protocol, text decoded for model, binary noted
+  by size/type (never dump binary into context).
+- `calc` — LOCAL safe AST evaluator (no eval()): arithmetic, powers, sqrt/log/trig,
+  min/max, unit conversions (length/force/pressure/flow/power/energy, SI↔imperial).
+  Returns value + unit note. Kills arithmetic/unit slips, zero token cost.
+- `mcp_call` — http frame to declared MCP server (JSON-RPC tools/call); `mcp_list`
+  with schema truncation (names + 1-line descriptions first, full schema on demand —
+  tools/list can exceed 500 KB).
+
+## Context & cost control (Pareto lever)
+
+- Tool results capped (bash 30 KB, read 60 KB, MCP 30 KB) with "truncated, grep for
+  more" hints; model instructed to grep/head instead of cat.
+- History trimming: when estimated tokens > 180k, drop oldest tool results first
+  (keep system, plan, last 12 turns verbatim), insert summary stub.
+- Cache-friendly: stable system prompt first, append-only history (no edits to past
+  messages), so Gemini automatic caching hits.
+- Call budget: planner 25 / worker 220 / verifier 30 / fix 60 model calls per task;
+  usage frames reported after every call; log cost-proxy (tokens) per phase.
+- Early-stop: if verifier PASS and deliverables verified on disk, done immediately —
+  do not burn remaining 6 h.
+
+## Safety / robustness
+
+- Always send `done` before deadline: hard wrap-up at T-240 s (final summary from
+  notes), cancel handler sends done instantly. Crash guard: any exception → attempt
+  done with partial summary (files on disk still grade).
+- Deliverable-first: skeleton files written in first worker steps; if time dies,
+  something gradable exists.
+- Retry model 429/5xx/timeout ×4 exponential backoff; 400 → strip optional params
+  (reasoning_effort/max_tokens) once, then fail phase gracefully to next role.
+- No task-specific branching, no grader/artifact reading (fair play). Generic
+  discipline prompts per discipline keyword (structural/civil/electrical/mechanical
+  checklists: load combos & code clauses; grading/drainage/utilities; feeder sizing,
+  voltage drop, ampacity; HVAC loads, flow/pressure, clash checks) — method hints,
+  not answers.
+- Answer formatting: deliverables exactly as instructed; final_message = file list +
+  method + key results + assumptions (judge reads it).
+
+## Failure modes targeted (from rubric + samples)
+
+Misread drawing callout → planner inventories every input file, verifier re-checks
+numbers against sources. Wrong code clause → constraint register with clause cites.
+Unit errors → calc tool + unit stated per intermediate. Stopping early → deliverable
+checklist must be all-ticked before done. Context blow-up → caps + trimming.
+Timeout/no-done (score 0) → wrap-up guard + cancel handler. Malformed frames →
+single JSON builder, ids monotonic.
+
+## Ablations planned for writeup (Efficiency + Insight rubrics)
+
+A0 worker-only · A1 +planner · A2 +verifier · A3 +calc tool · A4 reasoning medium vs
+high · A5 context caps on/off. Run on dev subset first (cost/time), full 29 for final
+artifacts. Each ablation: score, tokens, calls, runtime → score-vs-cost plot.
+
+## Plan to deadline (today 22 Dec → submit target 4 Jan, hard 6 Jan 05:29 IST)
+
+- 22 Dec: research + design + scaffold + mock tests (this phase).
+- 23 Dec: verify cost formula/discussion FAQ; solve ₹0 local model path (free tier /
+  local open-weight / Kaggle GPU) + Docker/uv; HF gated dataset access (Kunal if needed).
+- 24–26 Dec: kit check smoke pass; run 3–5 dev tasks; fix protocol/MCP issues.
+- 27–30 Dec: full dev run model A; ablations on subset; failure analysis notes.
+- 31 Dec–1 Jan: second-model dev run (cross-model table); prompt/checklist fixes.
+- 2 Jan: final full dev run → artifacts/; kit check + kit artifacts pass.
+- 3 Jan: writeup ≤2,000 words + 3 figures + cover; GitHub repo create/push (Kunal
+  approves; public or private+ple-submission app), commit SHA.
+- 4 Jan: Kunal reviews, submits Kaggle Writeup himself. Buffer 5 Jan.
+Kunal-only: HF access if gated, GitHub repo/push approval, final submit click,
+any login/OTP. PetFinder Feb window untouched.
+
+## Phase 2 update (2026-12-22 verification)
+
+- **Declared model changed: gemini-3.8-flash → gemini-4-neon.** Prize ranks by
+  mean score among Pareto-frontier systems; Neon dev 0.599 (best) at
+  $7.18/task on an efficient harness vs Flash 0.303/$2.06 — Flash cannot
+  contend. Hydrogen (0.502/$3.64) fallback. kit validate PASS with Neon.
+  Reasoning effort: Neon supports xhigh (leaderboard used XHIGH); planner/
+  verifier xhigh, worker high — ablate cost.
+- **Artifacts model contradiction resolved:** any local/open/personal model
+  allowed for artifacts/ if documented; staff explicitly approved self-hosted
+  Gemma on own Kaggle GPU + tunnel, kit running locally. Free Gemini API
+  (~20 req/day) is not viable; do not send dev content to free tier
+  (training-use terms).
+- **Dev-run venue:** this VM NO-GO (no Docker, ~7.8 GB shared RAM vs 16.25 GB
+  eval slot). Plan A: GitHub Actions public repo (Docker, 4 vCPU/16 GB,
+  6 h/job, matrix per task; secrets for HF_TOKEN + model key; test 1 task for
+  world-image disk first). Model served from Kaggle T4x2 (Gemma 4 26B or
+  gpt-oss-120b quantized, llama-server + auth gate + tunnel) — expect weak dev
+  scores (~0.04–0.13); writeup leads with harness discipline, failure analysis,
+  cost control, cross-model table (two open models), honest framing.
+- **Kunal steps (critical path, do early):** 1) HF account: accept gated
+  dataset terms/request access + create read token. 2) Approve GitHub public
+  repo creation (harness visible; needed for free Actions) — or accept no dev
+  artifacts. 3) Kaggle GPU session for model hosting when runs start.
+  4) Final submit click by 4 Jan target.
+- Revised order: HF access → GH repo + Actions smoke (kit check 1 job) →
+  Kaggle model server + tunnel → 3–5 dev tasks → full 29 (matrix) → second
+  model subset → artifacts import + kit artifacts → writeup/figures → submit.
+  If GH disk test fails: fallback = kit check only + writeup without full dev
+  artifacts (Stage 1 gate risk high) — decide by 27 Dec.

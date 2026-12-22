@@ -1,0 +1,10 @@
+name: dost-engineering-harness
+# Phase 2 verified: Neon = highest dev score (0.599), prize ranks by mean score among Pareto frontier.
+# Hydrogen (0.502 @ ~$3.6/task) is fallback if cost blow-up; see RESEARCH.md Phase 2.
+model_api: google-cloud/gemini-4-neon
+install: >-
+  uv venv --python 3.12 /opt/harness/venv
+  && uv pip install --python /opt/harness/venv/bin/python -r {src}/requirements.txt
+serve: /opt/harness/venv/bin/python {src}/serve.py
+env:
+  LOG_LEVEL: "info"

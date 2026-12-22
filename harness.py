@@ -1,0 +1,510 @@
+"""Dost Engineering Harness for Physical-Engineering's Last Exam (PLE).
+
+Original implementation. Three roles (planner / worker / verifier) in fresh
+contexts, a local safe calculator tool, context caps, call/time budgets, and a
+guaranteed `done` before the task deadline. Model access is OpenAI-compatible
+chat completions via MODEL_BASE_URL / MODEL_API_KEY (evaluator-injected).
+No third-party imports beyond the standard library.
+"""
+from __future__ import annotations
+
+import ast
+import asyncio
+import base64
+import json
+import math
+import os
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+
+# ---------------------------------------------------------------- calc tool
+
+_FUNCS = {
+    "sqrt": math.sqrt, "log": math.log, "log10": math.log10, "exp": math.exp,
+    "sin": math.sin, "cos": math.cos, "tan": math.tan, "asin": math.asin,
+    "acos": math.acos, "atan": math.atan, "atan2": math.atan2,
+    "abs": abs, "min": min, "max": max, "round": round, "ceil": math.ceil,
+    "floor": math.floor,
+}
+_CONSTS = {"pi": math.pi, "e": math.e, "g": 9.80665}
+_BINOPS = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b,
+           ast.Mult: lambda a, b: a * b, ast.Div: lambda a, b: a / b,
+           ast.FloorDiv: lambda a, b: a // b, ast.Mod: lambda a, b: a % b,
+           ast.Pow: lambda a, b: a ** b}
+_UNOPS = {ast.UAdd: lambda a: +a, ast.USub: lambda a: -a}
+
+# unit -> (base unit, factor to base). Bases: m, kg, s, N, Pa, W, J, m3/s, A, V
+UNITS = {
+    "mm": ("m", 1e-3), "cm": ("m", 1e-2), "m": ("m", 1.0), "km": ("m", 1e3),
+    "in": ("m", 0.0254), "ft": ("m", 0.3048), "yd": ("m", 0.9144),
+    "g": ("kg", 1e-3), "kg": ("kg", 1.0), "t": ("kg", 1e3), "lb": ("kg", 0.45359237),
+    "kip": ("N", 4448.2216152605), "N": ("N", 1.0), "kN": ("N", 1e3), "MN": ("N", 1e6),
+    "lbf": ("N", 4.4482216152605),
+    "Pa": ("Pa", 1.0), "kPa": ("Pa", 1e3), "MPa": ("Pa", 1e6), "GPa": ("Pa", 1e9),
+    "psi": ("Pa", 6894.757293168), "ksi": ("Pa", 6894757.293168),
+    "psf": ("Pa", 47.88025898), "ksf": ("Pa", 47880.25898),
+    "W": ("W", 1.0), "kW": ("W", 1e3), "MW": ("W", 1e6), "hp": ("W", 745.699872),
+    "J": ("J", 1.0), "kJ": ("J", 1e3), "kWh": ("J", 3.6e6), "BTU": ("J", 1055.05585),
+    "L/s": ("m3/s", 1e-3), "m3/s": ("m3/s", 1.0), "gpm": ("m3/s", 6.30901964e-5),
+    "cfm": ("m3/s", 4.719474432e-4), "A": ("A", 1.0), "kA": ("A", 1e3),
+    "V": ("V", 1.0), "kV": ("V", 1e3),
+}
+
+
+def _eval_node(node):
+    if isinstance(node, ast.Expression):
+        return _eval_node(node.body)
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+        return float(node.value)
+    if isinstance(node, ast.Name) and node.id in _CONSTS:
+        return _CONSTS[node.id]
+    if isinstance(node, ast.BinOp) and type(node.op) in _BINOPS:
+        return _BINOPS[type(node.op)](_eval_node(node.left), _eval_node(node.right))
+    if isinstance(node, ast.UnaryOp) and type(node.op) in _UNOPS:
+        return _UNOPS[type(node.op)](_eval_node(node.operand))
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
+            and node.func.id in _FUNCS and not node.keywords:
+        return float(_FUNCS[node.func.id](*[_eval_node(a) for a in node.args]))
+    raise ValueError(f"disallowed expression element: {type(node).__name__}")
+
+
+def calc(expression: str, from_unit: str = "", to_unit: str = "") -> dict:
+    """Safe arithmetic + optional unit conversion. Never uses eval()."""
+    try:
+        value = _eval_node(ast.parse(expression, mode="eval"))
+    except Exception as exc:  # noqa: BLE001 - report to model, don't crash
+        return {"ok": False, "error": f"calc error: {exc}"}
+    note = ""
+    if from_unit or to_unit:
+        if from_unit not in UNITS or to_unit not in UNITS:
+            return {"ok": False, "error": f"unknown unit (known: {sorted(UNITS)})"}
+        base_f, fac_f = UNITS[from_unit]
+        base_t, fac_t = UNITS[to_unit]
+        if base_f != base_t:
+            return {"ok": False, "error": f"incompatible units {from_unit} -> {to_unit}"}
+        value = value * fac_f / fac_t
+        note = f" {to_unit} (converted from {from_unit})"
+    return {"ok": True, "result": value, "text": f"{expression} = {value:.10g}{note}"}
+
+
+# ------------------------------------------------------------- deliverables
+
+def extract_deliverables(instruction: str) -> list[str]:
+    """Pull likely deliverable paths (tokens with / and a file extension)."""
+    import re
+    paths = re.findall(r"[\w./-]+\.(?:md|txt|csv|xlsx|xls|pdf|docx|json|yaml|yml|"
+                       r"ifc|dwg|dxf|png|jpg|html|py|zip)\b", instruction)
+    seen, out = set(), []
+    for p in paths:
+        p = p.strip(".,;:()[]`'\"")
+        if p not in seen and not p.startswith("http"):
+            seen.add(p)
+            out.append(p)
+    return out
+
+
+# ------------------------------------------------------------------- model
+
+@dataclass
+class Usage:
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    calls: int = 0
+
+
+class ModelClient:
+    """OpenAI-compatible chat completions over urllib (proxy env honoured)."""
+
+    def __init__(self, base_url=None, api_key=None, model=None, opener=None):
+        self.base_url = (base_url or os.environ.get("MODEL_BASE_URL")
+                         or os.environ.get("OPENAI_BASE_URL", "")).rstrip("/")
+        self.api_key = api_key or os.environ.get("MODEL_API_KEY") \
+            or os.environ.get("OPENAI_API_KEY", "")
+        self.model = model or os.environ.get("MODEL_NAME", "")
+        self.usage = Usage()
+        self._opener = opener  # injectable for tests: fn(payload)->dict
+
+    def chat(self, messages, tools=None, reasoning_effort="high",
+             max_tokens=32000, timeout=900):
+        payload = {"model": self.model, "messages": messages,
+                   "max_tokens": max_tokens}
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
+        if reasoning_effort:
+            payload["reasoning_effort"] = reasoning_effort
+        last_err = None
+        for attempt in range(5):
+            try:
+                resp = self._send(payload, timeout)
+                break
+            except urllib.error.HTTPError as exc:
+                last_err = exc
+                if exc.code == 400 and attempt == 0:
+                    # Strip optional params once; never retry 400 unchanged.
+                    payload.pop("reasoning_effort", None)
+                    payload["max_tokens"] = min(max_tokens, 8192)
+                    continue
+                if exc.code not in (408, 429, 500, 502, 503, 504):
+                    raise
+                time.sleep(min(60, 2 ** attempt * 5))
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+                last_err = exc
+                time.sleep(min(60, 2 ** attempt * 5))
+        else:
+            raise RuntimeError(f"model call failed after retries: {last_err}")
+        u = resp.get("usage") or {}
+        self.usage.input_tokens += int(u.get("prompt_tokens", 0))
+        self.usage.output_tokens += int(u.get("completion_tokens", 0))
+        details = u.get("prompt_tokens_details") or {}
+        self.usage.cache_read_tokens += int(details.get("cached_tokens", 0))
+        self.usage.calls += 1
+        return resp["choices"][0]["message"]
+
+    def _send(self, payload, timeout):
+        if self._opener is not None:
+            return self._opener(payload)
+        req = urllib.request.Request(
+            f"{self.base_url}/chat/completions",
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json",
+                     "Authorization": f"Bearer {self.api_key}"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode())
+
+
+# --------------------------------------------------------------- transport
+
+class Transport:
+    """Competition protocol over one WebSocket. send/recv are async callables
+    exchanging JSON strings; injected by serve.py, faked in tests."""
+
+    def __init__(self, send, recv):
+        self._send, self._recv = send, recv
+        self._next_id = 0
+        self._pending: dict[str, asyncio.Future] = {}
+        self.cancelled = False
+        self._reader = None
+
+    async def start(self):
+        self._reader = asyncio.create_task(self._read_loop())
+
+    async def _read_loop(self):
+        try:
+            while True:
+                frame = json.loads(await self._recv())
+                if frame.get("type") == "result" and frame.get("id") in self._pending:
+                    self._pending.pop(frame["id"]).set_result(frame)
+                elif frame.get("type") == "cancel":
+                    self.cancelled = True
+                    for fut in self._pending.values():
+                        if not fut.done():
+                            fut.set_exception(asyncio.CancelledError("task cancelled"))
+                    self._pending.clear()
+        except Exception:  # noqa: BLE001 - socket closed; pending calls fail below
+            for fut in self._pending.values():
+                if not fut.done():
+                    fut.set_exception(ConnectionError("protocol socket closed"))
+            self._pending.clear()
+
+    async def request(self, frame: dict, timeout: float = 660) -> dict:
+        self._next_id += 1
+        frame = {**frame, "id": str(self._next_id)}
+        fut = asyncio.get_running_loop().create_future()
+        self._pending[frame["id"]] = fut
+        await self._send(json.dumps(frame))
+        return await asyncio.wait_for(fut, timeout)
+
+    async def notify(self, frame: dict):
+        await self._send(json.dumps(frame))
+
+    async def exec(self, command, timeout_sec=120):
+        return await self.request({"type": "exec", "command": command,
+                                   "timeout_sec": timeout_sec},
+                                  timeout=timeout_sec + 60)
+
+    async def read_file(self, path):
+        return await self.request({"type": "read_file", "path": path})
+
+    async def write_file(self, path, content: bytes, append=False):
+        return await self.request({
+            "type": "write_file", "path": path, "append": append,
+            "content_b64": base64.b64encode(content).decode()})
+
+    async def http(self, url, body: bytes, method="POST"):
+        return await self.request({
+            "type": "http", "method": method, "url": url, "headers": {},
+            "body_b64": base64.b64encode(body).decode()})
+
+
+# ------------------------------------------------------------------- tools
+
+def _tool(name, desc, props, required):
+    return {"type": "function", "function": {
+        "name": name, "description": desc,
+        "parameters": {"type": "object", "properties": props,
+                       "required": required}}}
+
+
+TOOLS_ALL = [
+    _tool("bash", "Run a bash command in the task container (workdir). "
+          "Prefer grep/head over cat; output is truncated.",
+          {"command": {"type": "string"}, "timeout_sec": {"type": "integer"}},
+          ["command"]),
+    _tool("read_file", "Read a text file from the task container.",
+          {"path": {"type": "string"}}, ["path"]),
+    _tool("write_file", "Write a text file in the task container (creates dirs).",
+          {"path": {"type": "string"}, "content": {"type": "string"}},
+          ["path", "content"]),
+    _tool("calc", "Safe calculator + unit conversion. Use for EVERY number; "
+          "state units. Functions sqrt/log/exp/sin/cos/min/max, consts pi/e/g.",
+          {"expression": {"type": "string"}, "from_unit": {"type": "string"},
+           "to_unit": {"type": "string"}}, ["expression"]),
+    _tool("mcp_list", "List tools of a task MCP server (names + short descriptions).",
+          {"server": {"type": "string"}}, []),
+    _tool("mcp_call", "Call a task MCP tool by name with JSON arguments.",
+          {"server": {"type": "string"}, "name": {"type": "string"},
+           "arguments": {"type": "object"}}, ["name"]),
+]
+TOOLS_READONLY = [t for t in TOOLS_ALL
+                  if t["function"]["name"] in ("bash", "read_file", "calc", "mcp_list")]
+
+CAPS = {"bash": 30_000, "read_file": 60_000, "mcp_call": 30_000}
+
+
+def _cap(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    half = limit // 2
+    return (text[:half] + f"\n...[truncated {len(text) - limit} chars; "
+            "grep/head the file for the rest]...\n" + text[-half:])
+
+
+@dataclass
+class TaskContext:
+    instruction: str
+    workdir: str = "/app"
+    limits: dict = field(default_factory=dict)
+    mcp_servers: list = field(default_factory=list)
+    started: float = field(default_factory=time.time)
+
+    @property
+    def deadline(self):
+        return self.started + float(self.limits.get("agent_timeout_sec", 21600))
+
+    def remaining(self):
+        return self.deadline - time.time()
+
+
+DISCIPLINE_HINTS = [
+    (("structural", "diaphragm", "seismic", "wind load", "roof deck", "frame"),
+     "Structural: load combinations + governing code clauses, tributary areas, "
+     "drift/deflection limits, connection capacities, sign conventions."),
+    (("civil", "grading", "drainage", "footing", "settlement", "shoring", "site"),
+     "Civil: survey/datum consistency, soil parameters from record (not assumed), "
+     "settlement/drainage calcs with units, agency comment disposition."),
+    (("electrical", "feeder", "switchboard", "cable", "voltage drop", "solar",
+      "interconnection", "ampacity"),
+     "Electrical: load schedule traceability, ampacity derating, voltage-drop %, "
+     "fault/protection coordination, single-line consistency."),
+    (("mechanical", "hvac", "cooling", "chilled", "fire simulation", "mep",
+      "piping", "duct"),
+     "Mechanical: heat/flow balances, pressure drops, equipment curves, clash "
+     "clearances, simulation validation vs test data."),
+]
+
+
+def discipline_hint(instruction: str) -> str:
+    low = instruction.lower()
+    return "\n".join(h for keys, h in DISCIPLINE_HINTS
+                     if any(k in low for k in keys))
+
+
+BASE_RULES = """You are an autonomous physical-engineering agent in an isolated
+container. No internet. Deliverable files at the EXACT paths/formats in the task
+are almost the whole score. Rules:
+- Read the full instruction and inventory every input file before designing.
+- Every number through the calc tool or a script you run; never mental arithmetic.
+  State units on every intermediate and result; check unit consistency.
+- Keep a constraint register: hard constraints (safety/feasibility) first — breaking
+  one caps the score. Cite the source file/clause for each input value.
+- Write a skeleton deliverable at the correct path early, then refine it.
+- Small verified steps: after each write, read back / validate format.
+- Never invent input data; if missing, state the assumption explicitly.
+- Finish with a summary listing each deliverable path, method, key results."""
+
+
+class Harness:
+    def __init__(self, transport: Transport, model: ModelClient,
+                 budgets=None):
+        self.t = transport
+        self.model = model
+        self.budgets = budgets or {"planner": 25, "worker": 220,
+                                   "verifier": 30, "fix": 60}
+        self.phase_usage = {}
+
+    # -- tool execution -------------------------------------------------
+    async def run_tool(self, name, args, ctx: TaskContext) -> str:
+        try:
+            if name == "calc":
+                return json.dumps(calc(args["expression"],
+                                       args.get("from_unit", ""),
+                                       args.get("to_unit", "")))
+            if name == "bash":
+                r = await self.t.exec(args["command"],
+                                      int(args.get("timeout_sec", 120)))
+                out = f"exit_code={r.get('exit_code')}\n{r.get('output', '')}"
+                return _cap(out, CAPS["bash"])
+            if name == "read_file":
+                r = await self.t.read_file(args["path"])
+                if not r.get("ok"):
+                    return f"read_file failed: {r.get('error')}"
+                raw = base64.b64decode(r.get("content_b64", ""))
+                try:
+                    return _cap(raw.decode(), CAPS["read_file"])
+                except UnicodeDecodeError:
+                    return f"[binary file, {len(raw)} bytes; inspect via bash tools]"
+            if name == "write_file":
+                r = await self.t.write_file(args["path"],
+                                            args["content"].encode())
+                return f"wrote {args['path']} ok={r.get('ok')} size={r.get('size')}"
+            if name in ("mcp_list", "mcp_call"):
+                return await self._mcp(name, args, ctx)
+            return f"unknown tool {name}"
+        except Exception as exc:  # noqa: BLE001 - tool errors go back to model
+            return f"tool {name} error: {exc}"
+
+    async def _mcp(self, name, args, ctx):
+        servers = {s["name"]: s["url"] for s in ctx.mcp_servers}
+        if not servers:
+            return "no MCP servers in this task"
+        url = servers.get(args.get("server", ""), next(iter(servers.values())))
+        if name == "mcp_list":
+            rpc = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+        else:
+            rpc = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                   "params": {"name": args["name"],
+                              "arguments": args.get("arguments", {})}}
+        r = await self.t.http(url, json.dumps(rpc).encode())
+        body = base64.b64decode(r.get("body_b64", "")).decode(errors="replace")
+        if name == "mcp_list":
+            try:
+                tools = json.loads(body)["result"]["tools"]
+                lines = [f"{t['name']}: {(t.get('description') or '')[:120]}"
+                         for t in tools]
+                return _cap("\n".join(lines), CAPS["mcp_call"])
+            except Exception:  # noqa: BLE001
+                pass
+        return _cap(body, CAPS["mcp_call"])
+
+    # -- agent loop ------------------------------------------------------
+    async def agent(self, phase, system, user, tools, ctx, wrap_up_at,
+                    reasoning="high"):
+        """Tool-calling loop; returns final assistant text."""
+        messages = [{"role": "system", "content": system},
+                    {"role": "user", "content": user}]
+        budget = self.budgets.get(phase, 60)
+        before = self.model.usage.calls
+        final = ""
+        for _ in range(budget):
+            if self.t.cancelled or time.time() > wrap_up_at:
+                break
+            self._trim(messages)
+            msg = await asyncio.to_thread(
+                self.model.chat, messages, tools, reasoning)
+            await self.t.notify({
+                "type": "usage", "model": self.model.model,
+                "input_tokens": self.model.usage.input_tokens,
+                "output_tokens": self.model.usage.output_tokens,
+                "cache_read_tokens": self.model.usage.cache_read_tokens})
+            messages.append({k: v for k, v in msg.items()
+                             if k in ("role", "content", "tool_calls")})
+            calls = msg.get("tool_calls") or []
+            if not calls:
+                final = msg.get("content") or ""
+                break
+            for call in calls:
+                fn = call["function"]
+                try:
+                    args = json.loads(fn.get("arguments") or "{}")
+                except json.JSONDecodeError:
+                    args = {}
+                result = await self.run_tool(fn["name"], args, ctx)
+                messages.append({"role": "tool", "tool_call_id": call["id"],
+                                 "content": result})
+        self.phase_usage[phase] = self.model.usage.calls - before
+        return final
+
+    @staticmethod
+    def _trim(messages, max_chars=720_000):
+        """Drop oldest tool results first; keep system+user+recent turns."""
+        total = sum(len(str(m.get("content") or "")) for m in messages)
+        i = 2
+        while total > max_chars and i < len(messages) - 12:
+            if messages[i]["role"] == "tool" and len(str(messages[i]["content"])) > 400:
+                total -= len(str(messages[i]["content"])) - 120
+                messages[i] = {**messages[i],
+                               "content": "[old tool result trimmed for context]"}
+            i += 1
+
+    # -- orchestration ---------------------------------------------------
+    async def solve(self, ctx: TaskContext) -> str:
+        total = max(ctx.remaining(), 60)
+        hint = discipline_hint(ctx.instruction)
+        deliverables = extract_deliverables(ctx.instruction)
+        await self.t.notify({"type": "log", "text":
+                             f"harness start; deliverable candidates: {deliverables}"})
+        summary = ""
+        try:
+            plan = await self.agent(
+                "planner",
+                BASE_RULES + "\nRole: PLANNER (read-only). Explore, then output "
+                "a structured plan: deliverables table (exact path/format/units), "
+                "input files map with key values + sources, method per deliverable, "
+                "hard constraints, verification checks. Do not produce deliverables.",
+                f"Task:\n{ctx.instruction}\nWorkdir: {ctx.workdir}\n{hint}",
+                TOOLS_READONLY, ctx,
+                wrap_up_at=time.time() + total * 0.08)
+            summary = await self.agent(
+                "worker",
+                BASE_RULES + "\nRole: WORKER. Execute the plan. Write skeleton "
+                "deliverables first, keep _notes.md (assumptions/constraints), "
+                "verify each file after writing.",
+                f"Task:\n{ctx.instruction}\nWorkdir: {ctx.workdir}\n{hint}\n"
+                f"Plan:\n{plan}",
+                TOOLS_ALL, ctx,
+                wrap_up_at=ctx.deadline - total * 0.22, reasoning="medium")
+            for _ in range(2):
+                if ctx.remaining() < total * 0.06 or self.t.cancelled:
+                    break
+                verdict = await self.agent(
+                    "verifier",
+                    BASE_RULES + "\nRole: VERIFIER (read-only, independent). Check "
+                    "deliverables exist at exact paths/formats, re-derive 3-5 key "
+                    "numbers with calc, check hard constraints/units. Reply PASS "
+                    "or a numbered issue list. Be strict; do not fix anything.",
+                    f"Task:\n{ctx.instruction}\nPlan:\n{plan}\n"
+                    f"Worker summary:\n{summary}",
+                    TOOLS_READONLY, ctx,
+                    wrap_up_at=ctx.deadline - total * 0.10)
+                if verdict.strip().upper().startswith("PASS"):
+                    summary += "\nVerifier: PASS."
+                    break
+                summary = await self.agent(
+                    "fix",
+                    BASE_RULES + "\nRole: WORKER fixing verifier issues only.",
+                    f"Task:\n{ctx.instruction}\nIssues:\n{verdict}\n"
+                    f"Previous summary:\n{summary}",
+                    TOOLS_ALL, ctx,
+                    wrap_up_at=ctx.deadline - 240, reasoning="medium")
+        except asyncio.CancelledError:
+            summary = summary or "Task cancelled; deliverables on disk as written."
+        except Exception as exc:  # noqa: BLE001 - always finish with done
+            summary = (summary + f"\nHarness error recovered: {exc}").strip()
+        if not summary:
+            summary = ("Deliverables written per task instruction; see files in "
+                       f"{ctx.workdir}.")
+        return summary

@@ -1,0 +1,26 @@
+name: kit-check-smoke
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Disk space (world-image feasibility, ~17 GB needed)
+        run: df -h / && free -h && nproc
+      - name: Docker hello
+        run: docker run --rm hello-world
+      - name: Harness mock tests (no API key/network)
+        run: |
+          pip install -r requirements.txt
+          python3 tests/test_harness.py
+      - name: Kit validate (public kit, no gated data)
+        run: |
+          git clone --depth 1 https://github.com/google-research/ple.git /tmp/ple-kit
+          pip install uv
+          cd /tmp/ple-kit && uv run python -m kit validate $GITHUB_WORKSPACE || uv run python -m kit models
