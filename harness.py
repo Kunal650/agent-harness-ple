@@ -128,7 +128,7 @@ class ModelClient:
         self._opener = opener  # injectable for tests: fn(payload)->dict
 
     def chat(self, messages, tools=None, reasoning_effort="high",
-             max_tokens=32000, timeout=900):
+             max_tokens=8192, timeout=900):
         payload = {"model": self.model, "messages": messages,
                    "max_tokens": max_tokens}
         if tools:
@@ -150,6 +150,9 @@ class ModelClient:
                     continue
                 if exc.code not in (408, 429, 500, 502, 503, 504):
                     raise
+                # Tunnel/local-server 502s on large requests: shrink payload.
+                payload.pop("reasoning_effort", None)
+                payload["max_tokens"] = max(2048, payload.get("max_tokens", 8192) // 2)
                 time.sleep(min(60, 2 ** attempt * 5))
             except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
                 last_err = exc
@@ -334,6 +337,8 @@ are almost the whole score. Rules:
 - Write a skeleton deliverable at the correct path early, then refine it.
 - Small verified steps: after each write, read back / validate format.
 - Never invent input data; if missing, state the assumption explicitly.
+- If the deliverable is a .zip, build every listed file inside it at the
+  exact internal paths, then list the zip contents to verify before finishing.
 - Finish with a summary listing each deliverable path, method, key results."""
 
 
