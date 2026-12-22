@@ -491,10 +491,13 @@ class Harness:
         # budgets so planner+worker+verifier+fix fits the cap and
         # deliverable-first worker turns get the majority.
         cap = int(os.environ.get("HARNESS_CALL_BUDGET", "0"))
-        if cap and cap <= 18 and budgets is None:
-            self.budgets = {"planner": 3, "worker": max(6, cap - 7),
-                            "verifier": 2, "fix": 2}
-            self.min_tool_calls = {"planner": 2, "worker": 6,
+        if cap and cap <= 80 and budgets is None:
+            # Reserve verifier+fix; worker gets the majority. Retries
+            # count against cap, so leave headroom inside phase budgets.
+            self.budgets = {"planner": max(3, cap // 10),
+                            "worker": max(6, cap - cap // 10 - 8),
+                            "verifier": 4, "fix": 4}
+            self.min_tool_calls = {"planner": 2, "worker": 10,
                                    "verifier": 1, "fix": 2}
 
     # -- tool execution -------------------------------------------------

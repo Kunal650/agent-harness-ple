@@ -38,9 +38,9 @@ on:
         options: ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
                   "gemini-3.8-flash", "gemini-4-hydrogen"]
       call_budget:
-        description: "Max harness model attempts per task (free tier, max 18)"
+        description: "Max harness model attempts per task (flash-lite free ~500/day, max 80)"
         required: false
-        default: "18"
+        default: "60"
 permissions:
   contents: read
 env:
@@ -72,8 +72,8 @@ jobs:
           if [ "$MODEL_SOURCE" = "gemini-api" ]; then
             vars="HF_TOKEN GEMINI_API_KEY"
             case "$CALL_BUDGET" in ''|*[!0-9]*) echo "call_budget not a number"; exit 1;; esac
-            if [ "$CALL_BUDGET" -lt 1 ] || [ "$CALL_BUDGET" -gt 18 ]; then
-              echo "call_budget must be 1..18 for free tier"; exit 1; fi
+            if [ "$CALL_BUDGET" -lt 1 ] || [ "$CALL_BUDGET" -gt 80 ]; then
+              echo "call_budget must be 1..80"; exit 1; fi
           else
             vars="HF_TOKEN MODEL_BASE_URL MODEL_API_KEY"
           fi
