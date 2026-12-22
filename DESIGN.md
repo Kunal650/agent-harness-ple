@@ -223,3 +223,8 @@ Fallback 27 Dec unchanged.
 - Next: Kunal restarts notebook session, updates MODEL_BASE_URL /
   MODEL_API_KEY secrets, says done; rerun wind, batch only if
   sustained + deliverable.
+
+## Qwen3-14B small-model run (2026-12-22)
+- Secrets updated 12:01-12:02 UTC. Run 51052420859 wind-diaphragm-shear trials=1: health models+chat HTTP 200, job success 12m26s, score 0.0 status ok.
+- Diagnostics: model_calls=0, in_tok=0, out_tok=0, elapsed_s=442, model call HTTP 502 after retries; deliverables only capture.json + final_message.md, no submission.zip.
+- No batch (sustained+deliverable condition failed). Smaller model did not fix serving: health probe passes, first real harness call 502s. Blocker remains tunnel/server payload stability, not protocol/harness.

@@ -290,3 +290,4 @@ dev task first; gated logs/artifacts never uploaded publicly.
   Qwen3-14B-GGUF, file Qwen3-14B-Q4_K_M.gguf) single T4, 64k YaRN x2,
   q4_0 KV; dual tunnel localhost.run + cloudflared fallback.
   eval-dev entry/judge renamed qwen3-14b.
+- 2026-12-22 Qwen3-14B run 51052420859: health 200/200, model_calls=0, elapsed 442s, 502 after retries, score 0.0, no submission.zip. No batch.
