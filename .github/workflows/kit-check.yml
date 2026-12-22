@@ -19,8 +19,13 @@ jobs:
         run: |
           pip install -r requirements.txt
           python3 tests/test_harness.py
-      - name: Kit validate (public kit, no gated data)
+      # External kit code is NOT executed in CI until Kunal explicitly approves
+      # running google-research/ple (pinned commit recorded in RESEARCH.md)
+      # with secrets present. Local sanity check only:
+      - name: submission.yaml sanity (no external code)
         run: |
-          git clone --depth 1 https://github.com/google-research/ple.git /tmp/ple-kit
-          pip install uv
-          cd /tmp/ple-kit && uv run python -m kit validate $GITHUB_WORKSPACE || uv run python -m kit models
+          grep -E '^name: [a-z0-9-]+$' submission.yaml
+          grep -E '^model_api: google-cloud/' submission.yaml
+          grep -E '^serve:' submission.yaml
+          test -f LICENSE && test -f serve.py && test -f harness.py
+          echo "submission.yaml sanity OK"

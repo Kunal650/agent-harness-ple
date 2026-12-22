@@ -1,0 +1,8 @@
+# CI-only image approximating the evaluator serve container (not submitted).
+FROM python:3.12-slim-bookworm
+WORKDIR /opt/harness/src
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY harness.py serve.py ./
+USER 1000
+CMD ["python", "serve.py"]

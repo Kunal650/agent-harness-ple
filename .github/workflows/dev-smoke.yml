@@ -1,0 +1,47 @@
+name: dev-smoke
+# Pipeline validation ONLY: mock model + synthetic task. No gated/dev data,
+# no real score, no artifact uploads, logs sanitized (summary JSON only).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mock-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: HF_TOKEN secret presence (value never printed or used here)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -n "$HF_TOKEN" ]; then echo "HF_TOKEN secret: present"; else echo "HF_TOKEN secret: MISSING"; exit 1; fi
+      - name: Unit tests
+        run: |
+          pip install -r requirements.txt
+          python3 tests/test_harness.py
+      - name: Build serve image (Docker)
+        run: docker build -f ci/Dockerfile.serve -t harness-serve:ci .
+      - name: Mock model + serve container + synthetic evaluator
+        run: |
+          python3 ci/mock_model.py &
+          MOCK_PID=$!
+          docker run -d --name harness-serve \
+            --add-host=host.docker.internal:host-gateway \
+            -p 18081:18081 \
+            -e PORT=18081 \
+            -e MODEL_BASE_URL=http://host.docker.internal:18080/v1 \
+            -e MODEL_API_KEY=mock \
+            -e MODEL_NAME=mock \
+            harness-serve:ci
+          for i in $(seq 1 30); do
+            if python3 -c "import socket; socket.create_connection(('127.0.0.1',18081),2)" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          python3 ci/mock_evaluator.py ws://127.0.0.1:18081
+          docker logs harness-serve 2>&1 | tail -5 || true
+          docker rm -f harness-serve
+          kill $MOCK_PID
