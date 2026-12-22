@@ -154,11 +154,11 @@ class ModelClient:
                 payload.pop("reasoning_effort", None)
                 payload["max_tokens"] = max(1024, payload.get("max_tokens", 4096) // 2)
                 # 502 on tunnel/local server often = oversized context
-                # (dev model ctx 64k): aggressively trim old tool results.
+                # (dev model ctx 32k): aggressively trim old tool results.
                 msgs = payload.get("messages") or []
                 total = sum(len(str(m.get("content") or "")) for m in msgs)
                 i = 2
-                while total > 80_000 and i < len(msgs) - 8:
+                while total > 35_000 and i < len(msgs) - 8:
                     c = str(msgs[i].get("content") or "")
                     if msgs[i].get("role") == "tool" and len(c) > 400:
                         total -= len(c) - 120
@@ -286,7 +286,7 @@ TOOLS_ALL = [
 TOOLS_READONLY = [t for t in TOOLS_ALL
                   if t["function"]["name"] in ("bash", "read_file", "calc", "mcp_list")]
 
-CAPS = {"bash": 30_000, "read_file": 60_000, "mcp_call": 30_000}
+CAPS = {"bash": 12_000, "read_file": 16_000, "mcp_call": 12_000}
 
 
 def _cap(text: str, limit: int) -> str:
@@ -475,11 +475,11 @@ class Harness:
 
     @staticmethod
     def _trim(messages, max_chars=None):
-        # Dev model ctx is 64k tokens; 720k chars (~180k tok) overflowed it
-        # and the tunnel returned 502 after 13 calls (run 51015045506).
-        # 160k chars (~40k tok) is safe locally and cheaper on Pareto cost.
+        # Dev model ctx is 32k tokens (hardened notebook). 160k chars
+        # (~40k tok) still overflowed it: 502 after 10 calls, run 51021826304.
+        # 70k chars (~18k tok) + output/tools headroom fits 32k ctx.
         if max_chars is None:
-            max_chars = int(os.environ.get("HARNESS_MAX_CONTEXT_CHARS", "160000"))
+            max_chars = int(os.environ.get("HARNESS_MAX_CONTEXT_CHARS", "70000"))
         """Drop oldest tool results first; keep system+user+recent turns."""
         total = sum(len(str(m.get("content") or "")) for m in messages)
         i = 2
