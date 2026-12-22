@@ -9,7 +9,8 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from harness import (CallBudgetExhausted, Harness, ModelClient,
                      TaskContext, Transport, calc,
-                     extract_deliverables)
+                     extract_deliverables, normalize_write_path,
+                     package_script)
 
 
 def test_calc():
@@ -167,8 +168,43 @@ def test_call_budget_and_shrink_and_sse():
     assert resp["usage"]["prompt_tokens"] == 5
 
 
+def test_normalize_and_package_wrong_paths():
+    import subprocess
+    import tempfile
+    import time
+    import zipfile
+    dels = ["output/submission.zip", "schedule.xlsx", "plan.dxf",
+            "basis.md"]
+    assert normalize_write_path(
+        "/filesystem/task__blind/output/schedule.xlsx", dels) \
+        == "output/schedule.xlsx"
+    assert normalize_write_path("plan.dxf", dels) == "output/plan.dxf"
+    assert normalize_write_path("_notes.md", dels) == "_notes.md"
+    with tempfile.TemporaryDirectory() as td:
+        # Model wrote deliverables at wrong places: root + nested dir.
+        os.makedirs(os.path.join(td, "deep", "nested"))
+        os.makedirs(os.path.join(td, "input"))
+        with open(os.path.join(td, "schedule.xlsx"), "wb") as f:
+            f.write(b"xlsx-bytes")
+        with open(os.path.join(td, "deep", "nested", "basis.md"),
+                  "w") as f:
+            f.write("# basis\n")
+        with open(os.path.join(td, "input", "plan.dxf"), "w") as f:
+            f.write("INPUT COPY MUST NOT PACKAGE")
+        script = package_script(dels, time.time() - 60, td)
+        r = subprocess.run(["bash", "-c", script], cwd=td,
+                           capture_output=True, text=True)
+        assert "PACKAGED" in r.stdout, r.stdout + r.stderr
+        zpath = os.path.join(td, "output", "submission.zip")
+        with zipfile.ZipFile(zpath) as z:
+            assert sorted(z.namelist()) == ["basis.md",
+                                            "schedule.xlsx"]
+            assert z.testzip() is None
+
+
 if __name__ == "__main__":
     test_calc(); test_extract_deliverables(); test_full_solve_protocol()
     test_model_retry_strips_params_on_400()
     test_call_budget_and_shrink_and_sse()
+    test_normalize_and_package_wrong_paths()
     print("ALL TESTS PASS")

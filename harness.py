@@ -105,6 +105,111 @@ def extract_deliverables(instruction: str) -> list[str]:
     return out
 
 
+def normalize_write_path(path: str, deliverables: list[str]) -> str:
+    """Canonicalise model-chosen write paths for zip deliverables.
+
+    Weak models copy absolute paths from the instruction (e.g.
+    /filesystem/<task>/output/x.xlsx) or write bare filenames at the
+    workdir root; graders look in output/. Map any write whose basename
+    is a deliverable (or that contains /output/) into output/<basename>.
+    Non-deliverable paths are left untouched."""
+    import os as _os
+    if not any(d.endswith("submission.zip") for d in deliverables):
+        return path
+    base = _os.path.basename(path.rstrip("/"))
+    wanted = {_os.path.basename(d) for d in deliverables}
+    if base in wanted and base != "submission.zip":
+        return f"output/{base}"
+    if "/output/" in path:
+        return "output/" + path.split("/output/", 1)[1]
+    return path
+
+
+def package_script(deliverables: list[str], started: float,
+                   workdir: str = "") -> str:
+    """Deterministic submission.zip builder run inside task container.
+
+    Searches the WHOLE workdir (cwd, ctx workdir, /app, /filesystem)
+    for exact deliverable basenames wherever the model wrote them,
+    copies the newest match of each into output/, builds
+    output/submission.zip with exact internal names, verifies the zip
+    (namelist + testzip), and prints a sanitized summary. Falls back
+    to deliverable-extension files modified after task start."""
+    import json as _json
+    wanted = [d.rsplit("/", 1)[-1] for d in deliverables
+              if not d.endswith("submission.zip")
+              and d.rsplit("/", 1)[-1] != "task.md"]
+    cfg = _json.dumps({"wanted": wanted, "started": started,
+                       "workdir": workdir})
+    return (
+        "python3 - <<'PY'\n"
+        "import json, os, shutil, zipfile\n"
+        f"CFG=json.loads({cfg!r})\n"
+        "wanted=CFG['wanted']; started=CFG['started']\n"
+        "roots=[]\n"
+        "for r in [os.getcwd(), CFG['workdir'], '/app', '/filesystem']:\n"
+        "    if r and os.path.isdir(r) and r not in roots: roots.append(r)\n"
+        "skip_dirs={'.git','node_modules','__pycache__','.venv','venv'}\n"
+        "skip_names={'task.md','_plan.md','_notes.md','final_message.md',\n"
+        "            'capture.json','submission.zip'}\n"
+        "found={}\n"
+        "for root in roots:\n"
+        "    for dp,dirs,fs in os.walk(root):\n"
+        "        dirs[:]=[d for d in dirs if d not in skip_dirs]\n"
+        "        for f in fs:\n"
+        "            if f in skip_names: continue\n"
+        "            p=os.path.join(dp,f)\n"
+        "            try: st=os.stat(p)\n"
+        "            except OSError: continue\n"
+        "            if st.st_size==0 or st.st_size>50_000_000: continue\n"
+        "            low=p.lower()\n"
+        "            if '/input' in low or '/reference' in low: continue\n"
+        "            if f in wanted:\n"
+        "                cur=found.get(f)\n"
+        "                if cur is None or st.st_mtime>cur[1]:\n"
+        "                    found[f]=(p,st.st_mtime,st.st_size)\n"
+        "if not found:  # fallback: fresh deliverable-extension files\n"
+        "    exts={os.path.splitext(w)[1].lower() for w in wanted}\n"
+        "    for root in roots:\n"
+        "        for dp,dirs,fs in os.walk(root):\n"
+        "            dirs[:]=[d for d in dirs if d not in skip_dirs]\n"
+        "            for f in fs:\n"
+        "                if f in skip_names: continue\n"
+        "                if os.path.splitext(f)[1].lower() not in exts: continue\n"
+        "                p=os.path.join(dp,f)\n"
+        "                try: st=os.stat(p)\n"
+        "                except OSError: continue\n"
+        "                if st.st_size==0 or st.st_mtime<started-120: continue\n"
+        "                if '/input' in p.lower(): continue\n"
+        "                cur=found.get(f)\n"
+        "                if cur is None or st.st_mtime>cur[1]:\n"
+        "                    found[f]=(p,st.st_mtime,st.st_size)\n"
+        "out_dirs=[]\n"
+        "for d in ['output', os.path.join(CFG['workdir'],'output')\n"
+        "          if CFG['workdir'] else '']:\n"
+        "    if d and d not in out_dirs: out_dirs.append(d)\n"
+        "if not found:\n"
+        "    print('NO FILES TO PACKAGE wanted=',wanted,'roots=',roots)\n"
+        "else:\n"
+        "    for out in out_dirs:\n"
+        "        os.makedirs(out,exist_ok=True)\n"
+        "        staged=[]\n"
+        "        for name in sorted(found):\n"
+        "            dst=os.path.join(out,name)\n"
+        "            if os.path.abspath(found[name][0])!=os.path.abspath(dst):\n"
+        "                shutil.copyfile(found[name][0],dst)\n"
+        "            staged.append(dst)\n"
+        "        target=os.path.join(out,'submission.zip')\n"
+        "        with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED) as z:\n"
+        "            for dst in staged:\n"
+        "                z.write(dst,os.path.basename(dst))\n"
+        "        with zipfile.ZipFile(target) as z:\n"
+        "            bad=z.testzip(); names=z.namelist()\n"
+        "        print('PACKAGED',target,names,'bad=',bad,\n"
+        "              'missing=',[w for w in wanted if w not in names])\n"
+        "PY")
+
+
 # ------------------------------------------------------------------- model
 
 @dataclass
@@ -427,6 +532,7 @@ class TaskContext:
     workdir: str = "/app"
     limits: dict = field(default_factory=dict)
     mcp_servers: list = field(default_factory=list)
+    deliverables: list = field(default_factory=list)
     started: float = field(default_factory=time.time)
 
     @property
@@ -494,9 +600,11 @@ class Harness:
         if cap and cap <= 80 and budgets is None:
             # Reserve verifier+fix; worker gets the majority. Retries
             # count against cap, so leave headroom inside phase budgets.
-            self.budgets = {"planner": max(3, cap // 10),
-                            "worker": max(6, cap - cap // 10 - 8),
-                            "verifier": 4, "fix": 4}
+            # Planner burned 8 calls on flash-lite runs and produced no
+            # files; cap it hard, worker gets nearly everything.
+            self.budgets = {"planner": 4,
+                            "worker": max(6, cap - 4 - 6),
+                            "verifier": 3, "fix": 3}
             self.min_tool_calls = {"planner": 2, "worker": 10,
                                    "verifier": 1, "fix": 2}
 
@@ -522,9 +630,11 @@ class Harness:
                 except UnicodeDecodeError:
                     return f"[binary file, {len(raw)} bytes; inspect via bash tools]"
             if name == "write_file":
-                r = await self.t.write_file(args["path"],
+                path = normalize_write_path(args["path"],
+                                            ctx.deliverables)
+                r = await self.t.write_file(path,
                                             args["content"].encode())
-                return f"wrote {args['path']} ok={r.get('ok')} size={r.get('size')}"
+                return f"wrote {path} ok={r.get('ok')} size={r.get('size')}"
             if name in ("mcp_list", "mcp_call"):
                 return await self._mcp(name, args, ctx)
             return f"unknown tool {name}"
@@ -575,7 +685,7 @@ class Harness:
                 break
             self._trim(messages)
             force_write = (phase in ("worker", "fix") and writes_made == 0
-                           and tool_calls_made >= 10)
+                           and tool_calls_made >= 4)
             use_tools = ([t for t in tools if t["function"]["name"]
                           in ("write_file", "bash")] if force_write else tools)
             msg = await asyncio.to_thread(
@@ -616,7 +726,7 @@ class Harness:
                 messages.append({"role": "tool", "tool_call_id": call["id"],
                                  "content": result})
             if (phase in ("worker", "fix") and writes_made == 0
-                    and tool_calls_made >= 10):
+                    and tool_calls_made >= 4):
                 messages.append({"role": "user", "content":
                     "STOP reading. You have made many tool calls and "
                     "written NOTHING. Your next tool call MUST be "
@@ -644,11 +754,25 @@ class Harness:
                                "content": "[old tool result trimmed for context]"}
             i += 1
 
+    async def _package(self, ctx, deliverables):
+        """Deterministic submission.zip from files anywhere in workdir."""
+        if not any(d.endswith("submission.zip") for d in deliverables):
+            return
+        try:
+            r = await self.t.exec(
+                package_script(deliverables, ctx.started, ctx.workdir),
+                180)
+            await self.t.notify({"type": "log", "text":
+                "packaging: " + str(r.get("output", ""))[:1500]})
+        except Exception:
+            pass
+
     # -- orchestration ---------------------------------------------------
     async def solve(self, ctx: TaskContext) -> str:
         total = max(ctx.remaining(), 60)
         hint = discipline_hint(ctx.instruction)
         deliverables = extract_deliverables(ctx.instruction)
+        ctx.deliverables = deliverables
         await self.t.notify({"type": "log", "text":
                              f"harness start; deliverable candidates: {deliverables}"})
         summary = ""
@@ -668,10 +792,17 @@ class Harness:
                 "deliverables first, keep _notes.md (assumptions/constraints), "
                 "verify each file after writing.",
                 f"Task:\n{ctx.instruction}\nWorkdir: {ctx.workdir}\n{hint}\n"
+                f"DELIVERABLES (canonical): {deliverables}\n"
+                "Write each internal deliverable file to output/<exact "
+                "filename> FIRST (skeleton within your first 4 tool "
+                "calls, via write_file or bash), then refine. Never use "
+                "absolute /filesystem/... paths. The harness zips "
+                "output/ into output/submission.zip deterministically.\n"
                 f"Plan:\n{plan}",
                 TOOLS_ALL, ctx,
                 wrap_up_at=ctx.deadline - total * 0.22, reasoning="medium",
                 min_tool_calls=self.min_tool_calls["worker"])
+            await self._package(ctx, deliverables)
             # Deterministic deliverable existence check (names/sizes only).
             if deliverables:
                 checks = "; ".join(
@@ -714,34 +845,7 @@ class Harness:
             summary = summary or "Task cancelled; deliverables on disk as written."
         except Exception as exc:  # noqa: BLE001 - always finish with done
             summary = (summary + f"\nHarness error recovered: {exc}").strip()
-        # Deterministic packaging: weak models write files but never zip.
-        # If a submission.zip deliverable is expected and missing, build it
-        # from whatever deliverable files exist under output/ (or workdir).
-        try:
-            if any(d.endswith("submission.zip") for d in deliverables):
-                cmd = (
-                    "python3 - <<'PY'\n"
-                    "import os, zipfile\n"
-                    "target='output/submission.zip'\n"
-                    "if not os.path.exists(target):\n"
-                    "    files=[]\n"
-                    "    for root,dirs,fs in os.walk('output'):\n"
-                    "        for f in fs:\n"
-                    "            p=os.path.join(root,f)\n"
-                    "            if p!=target: files.append(p)\n"
-                    "    if files:\n"
-                    "        os.makedirs('output',exist_ok=True)\n"
-                    "        with zipfile.ZipFile(target,'w',zipfile.ZIP_DEFLATED) as z:\n"
-                    "            for p in files: z.write(p,os.path.relpath(p,'output'))\n"
-                    "        print('PACKAGED',target,files)\n"
-                    "    else: print('NO FILES TO PACKAGE')\n"
-                    "else: print('ZIP EXISTS')\n"
-                    "PY")
-                r = await self.t.exec(cmd, 120)
-                await self.t.notify({"type": "log", "text":
-                    "packaging: " + str(r.get("output", ""))[:1000]})
-        except Exception:
-            pass
+        await self._package(ctx, deliverables)
         if not summary:
             summary = ("Deliverables written per task instruction; see files in "
                        f"{ctx.workdir}.")
