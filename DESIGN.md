@@ -177,3 +177,9 @@ Fallback 27 Dec unchanged.
 - eval-dev run 51002918852: PASS pipeline, 19m11s, model endpoint health HTTP 200 via tunnel (Gemma 26B Kaggle GPU).
 - Task wind-diaphragm-shear trials=1: status ok, score 0.0. Pipeline/harness/protocol validated end-to-end; score zero as expected weak dev model / first attempt — failure analysis needed from in-job logs design (sanitized only, no gated content retained).
 - Next: improve harness prompts/deliverable discipline, run 3-5 dev tasks while model session alive, then ablations.
+
+## Dev runs 2-3 + root cause (2026-12-22)
+- Run 51007879050 (wind/seismic/roof-deck, trials=1): all score 0.0, each seconds=139, no deliverables captured. Fixes before: min tool calls + continue nudges, deterministic deliverable existence check, sanitized diagnostics (scores/file sizes/log counts only).
+- Diagnostic rerun 51010390784 wind: agentlog root cause = model call HTTP 502 Bad Gateway after retries, model_calls=0, elapsed 135s of 21600s limit. Deliverable is output/submission.zip (xlsx/dxf/pdf/md inside) — zip discipline added. max_tokens 32000->8192, 502 payload-shrink retry, chat health check added.
+- Run 51012044863: models+chat health both HTTP 502 — Kaggle model session/tunnel DEAD. Score 0.0 again, model_calls=0. Kunal must restart Kaggle notebook session and update MODEL_BASE_URL/MODEL_API_KEY secrets before more dev runs.
+- Failure breakdown for writeup figures: 4 dev attempts, all score 0, all model-endpoint 502 (not engineering quality), 0 tool calls, 0 deliverables. Pipeline/protocol/grading validated; model serving is the blocker.

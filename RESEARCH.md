@@ -281,3 +281,4 @@ dev task first; gated logs/artifacts never uploaded publicly.
 
 ## First real dev run (2026-12-22)
 - GitHub Actions eval-dev 51002918852 success 19m11s, endpoint HTTP 200, wind-diaphragm-shear score 0.0 status ok.
+- Runs 51007879050/51010390784/51012044863: scores 0.0 all; root cause model endpoint HTTP 502 (health models+chat 502 on last), model_calls=0. Session restart + secret update needed.
