@@ -128,7 +128,7 @@ class ModelClient:
         self._opener = opener  # injectable for tests: fn(payload)->dict
 
     def chat(self, messages, tools=None, reasoning_effort="high",
-             max_tokens=8192, timeout=900):
+             max_tokens=4096, timeout=600):
         payload = {"model": self.model, "messages": messages,
                    "max_tokens": max_tokens}
         if tools:
@@ -146,13 +146,24 @@ class ModelClient:
                 if exc.code == 400 and attempt == 0:
                     # Strip optional params once; never retry 400 unchanged.
                     payload.pop("reasoning_effort", None)
-                    payload["max_tokens"] = min(max_tokens, 8192)
+                    payload["max_tokens"] = min(max_tokens, 4096)
                     continue
                 if exc.code not in (408, 429, 500, 502, 503, 504):
                     raise
                 # Tunnel/local-server 502s on large requests: shrink payload.
                 payload.pop("reasoning_effort", None)
-                payload["max_tokens"] = max(2048, payload.get("max_tokens", 8192) // 2)
+                payload["max_tokens"] = max(1024, payload.get("max_tokens", 4096) // 2)
+                # 502 on tunnel/local server often = oversized context
+                # (dev model ctx 64k): aggressively trim old tool results.
+                msgs = payload.get("messages") or []
+                total = sum(len(str(m.get("content") or "")) for m in msgs)
+                i = 2
+                while total > 80_000 and i < len(msgs) - 8:
+                    c = str(msgs[i].get("content") or "")
+                    if msgs[i].get("role") == "tool" and len(c) > 400:
+                        total -= len(c) - 120
+                        msgs[i] = {**msgs[i], "content": "[trimmed after 502]"}
+                    i += 1
                 time.sleep(min(60, 2 ** attempt * 5))
             except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
                 last_err = exc
@@ -463,7 +474,12 @@ class Harness:
         return final
 
     @staticmethod
-    def _trim(messages, max_chars=720_000):
+    def _trim(messages, max_chars=None):
+        # Dev model ctx is 64k tokens; 720k chars (~180k tok) overflowed it
+        # and the tunnel returned 502 after 13 calls (run 51015045506).
+        # 160k chars (~40k tok) is safe locally and cheaper on Pareto cost.
+        if max_chars is None:
+            max_chars = int(os.environ.get("HARNESS_MAX_CONTEXT_CHARS", "160000"))
         """Drop oldest tool results first; keep system+user+recent turns."""
         total = sum(len(str(m.get("content") or "")) for m in messages)
         i = 2
