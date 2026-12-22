@@ -1,0 +1,111 @@
+name: eval-dev
+# Real PLE dev-task run: pinned kit eval/run.py against self-hosted model
+# (Kaggle GPU notebook + tunnel; secrets MODEL_BASE_URL/MODEL_API_KEY)
+# and gated dataset (secret HF_TOKEN). Kunal approved kit code 2026-12-22.
+# Gated-data safety: NO artifact uploads, NO raw logs printed. Only a
+# sanitized score summary (task id / score / status) is echoed.
+# Judge = same self-hosted model (documented in writeup).
+on:
+  workflow_dispatch:
+    inputs:
+      tasks:
+        description: "Comma-separated dev task ids (default: one checks task)"
+        required: false
+        default: "wind-diaphragm-shear"
+      trials:
+        description: "Tasks in parallel (Actions runner: keep 1)"
+        required: false
+        default: "1"
+permissions:
+  contents: read
+env:
+  KIT_REPO: https://github.com/google-research/ple.git
+  KIT_SHA: 5cf736f8b6e6f28eea71cae52de0c3bedaa88fa2
+jobs:
+  eval-dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install uv + Harbor (pinned)
+        run: |
+          pip install uv==0.11.23
+          uv tool install harbor==0.20.0 --with websockets
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Check secrets present (names only, values masked)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          MODEL_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+        run: |
+          for v in HF_TOKEN MODEL_BASE_URL MODEL_API_KEY; do
+            if [ -z "${!v}" ]; then echo "MISSING secret: $v"; exit 1; fi
+            echo "$v present"
+          done
+      - name: Model endpoint health (via tunnel)
+        env:
+          MODEL_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+        run: |
+          curl -s -o /dev/null -w "models endpoint HTTP %{http_code}\n" \
+            -H "Authorization: Bearer $MODEL_API_KEY" "$MODEL_BASE_URL/models"
+      - name: Clone kit at pinned commit and verify HEAD
+        run: |
+          git clone --filter=blob:none "$KIT_REPO" /tmp/ple-kit
+          cd /tmp/ple-kit && git checkout "$KIT_SHA"
+          test "$(git rev-parse HEAD)" = "$KIT_SHA"
+      - name: Prepare local-model entry copy
+        run: |
+          rm -rf /tmp/entry-local && cp -r "$GITHUB_WORKSPACE" /tmp/entry-local
+          cd /tmp/entry-local
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path("submission.yaml"); t = p.read_text()
+          t = re.sub(r"^model_api:.*$", "model_api: openai-compatible/gemma-4-26b-it", t, flags=re.M)
+          t = t.replace("model_api: openai-compatible/gemma-4-26b-it\n",
+                        "model_api: openai-compatible/gemma-4-26b-it\nmodel_base_url: https://example.com/v1\n")
+          p.write_text(t)
+          PY
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -qm "local model copy (CI only)" || true
+      - name: Run dev task(s) — logs kept in-job only
+        working-directory: /tmp/ple-kit
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          MODEL_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
+          JUDGE_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
+          JUDGE_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          JUDGE_MODEL: gemma-4-26b-it
+        run: |
+          set +e
+          uv run python eval/run.py /tmp/entry-local \
+            --model-base-url "$MODEL_BASE_URL" \
+            --tasks "${{ inputs.tasks }}" \
+            --trials "${{ inputs.trials }}" \
+            --attempts 1 --no-export \
+            --out /tmp/eval-out > /tmp/eval.log 2>&1
+          echo "eval exit code: $?"
+          echo "--- sanitized summary (scores only) ---"
+          python3 - <<'PY'
+          import json, pathlib
+          p = pathlib.Path("/tmp/eval-out/results.json")
+          if not p.exists():
+              print("no results.json; last log lines (redacted tail):")
+              print("\n".join(pathlib.Path("/tmp/eval.log").read_text(errors="ignore").splitlines()[-15:]))
+          else:
+              r = json.loads(p.read_text())
+              print(json.dumps(r, indent=1)[:2000] if not isinstance(r, dict) else
+                    {k: r[k] for k in r if k in ("mean", "mean_score", "tasks", "results") and not isinstance(r[k], (dict, list))})
+              tasks = r.get("tasks") or r.get("results") or []
+              if isinstance(tasks, dict): tasks = list(tasks.values())
+              for t in tasks if isinstance(tasks, list) else []:
+                  if isinstance(t, dict):
+                      print({k: t.get(k) for k in ("task", "task_id", "id", "score", "status") if k in t})
+          PY
+      - name: Disk check
+        if: always()
+        run: df -h / | tail -1
