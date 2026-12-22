@@ -120,6 +120,23 @@ jobs:
                       print(f"file {f.relative_to(out)} {f.stat().st_size}B")
           # Log keyword counts only, never log lines.
           log = pathlib.Path("/tmp/eval.log").read_text(errors="ignore").lower()
+          # Agent log lines with error keywords only (our harness log).
+          for f in sorted(out.rglob("dost-engineering-harness.txt")):
+              for line in f.read_text(errors="ignore").splitlines():
+                  if any(k in line.lower() for k in
+                         ("error", "exception", "failed", "timeout", "harness")):
+                      print("agentlog:", line[:300])
+          # Trajectory structure counts only (roles/tool names, no content).
+          for f in sorted(out.rglob("trajectory.json")):
+              try:
+                  data = json.loads(f.read_text(errors="ignore"))
+                  s = json.dumps(data)
+                  print(f"traj {f.parent.parent.name} bytes={len(s)} "
+                        f"tool_calls={s.count('tool_calls')} "
+                        f"bash={s.count(chr(34)+'bash'+chr(34))} "
+                        f"write_file={s.count('write_file')}")
+              except Exception as e:
+                  print("traj parse error", type(e).__name__)
           for kw in ("error", "traceback", "timeout", "cancel", "pass",
                      "fail", "missing", "deliverable", "verifier"):
               print(f"log_count {kw}={log.count(kw)}")

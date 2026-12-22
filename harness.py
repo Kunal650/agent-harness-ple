@@ -542,4 +542,10 @@ class Harness:
         if not summary:
             summary = ("Deliverables written per task instruction; see files in "
                        f"{ctx.workdir}.")
+        summary += (f"\n[harness diagnostics: phase_calls={self.phase_usage} "
+                    f"model_calls={self.model.usage.calls} "
+                    f"in_tok={self.model.usage.input_tokens} "
+                    f"out_tok={self.model.usage.output_tokens} "
+                    f"elapsed_s={int(time.time()-ctx.started)} "
+                    f"limit_s={ctx.limits.get('agent_timeout_sec')}]")
         return summary
