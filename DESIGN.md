@@ -206,3 +206,20 @@ Fallback 27 Dec unchanged.
 ## Kunal-requested retry run (2026-12-22)
 - Secrets updated 10:37 UTC. Run 51036088000 wind-diaphragm-shear trials=1: health models+chat HTTP 200, job success 17m12s, model_calls=13, in_tok=174240, out_tok=8581, elapsed_s=813, then model call HTTP 502 after retries, score 0.0, status ok. Deliverables only capture.json + final_message.md, no submission.zip.
 - No batch run (sustained+deliverable condition failed). Pattern unchanged: ~13 calls then tunnel/server 502. Fallback writeup plan stands; no further restarts unless Kunal offers.
+
+## Small-model variant (2026-12-22, Kunal chose "chhota model try karo")
+- Dev model switched Gemma 4 26B-A4B Q4 (16.8 GB, 2xT4 split, died ~13
+  calls/502 every restart) -> Qwen3-14B Q4_K_M (9.0 GB official Qwen
+  GGUF), ONE T4 (CUDA_VISIBLE_DEVICES=0, no split), 64k ctx via YaRN
+  x2 (--rope-scaling yarn --rope-scale 2 --yarn-orig-ctx 32768),
+  q4_0 KV (~2.7 GB) => ~12-13 GB of 16 GB, headroom = stability fix.
+  Qwen3-14B picked over Qwen2.5-Coder-14B (native 32k GGUF ctx, older)
+  and Gemma 12B (weaker tool calling): strong tool/agent/coding/math.
+- Notebook: both tunnels started + health-checked (localhost.run
+  primary, no 524 cap; cloudflared quick tunnel fallback), working
+  URL printed; keep-alive 2-min checks, server auto-restart same
+  key/port. Fresh API key printed once. eval-dev model/judge name
+  updated gemma-4-26b-it -> qwen3-14b. Declared model stays Neon.
+- Next: Kunal restarts notebook session, updates MODEL_BASE_URL /
+  MODEL_API_KEY secrets, says done; rerun wind, batch only if
+  sustained + deliverable.

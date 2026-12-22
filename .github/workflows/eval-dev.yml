@@ -54,7 +54,7 @@ jobs:
             -H "Authorization: Bearer $MODEL_API_KEY" "$MODEL_BASE_URL/models"
           curl -s -o /dev/null -w "chat endpoint HTTP %{http_code}\n" --max-time 300 \
             -H "Authorization: Bearer $MODEL_API_KEY" -H "Content-Type: application/json" \
-            -d '{"model":"gemma-4-26b-it","messages":[{"role":"user","content":"Reply OK"}],"max_tokens":16}' \
+            -d '{"model":"qwen3-14b","messages":[{"role":"user","content":"Reply OK"}],"max_tokens":16}' \
             "$MODEL_BASE_URL/chat/completions"
       - name: Clone kit at pinned commit and verify HEAD
         run: |
@@ -68,9 +68,9 @@ jobs:
           python3 - <<'PY'
           import pathlib, re
           p = pathlib.Path("submission.yaml"); t = p.read_text()
-          t = re.sub(r"^model_api:.*$", "model_api: openai-compatible/gemma-4-26b-it", t, flags=re.M)
-          t = t.replace("model_api: openai-compatible/gemma-4-26b-it\n",
-                        "model_api: openai-compatible/gemma-4-26b-it\nmodel_base_url: https://example.com/v1\n")
+          t = re.sub(r"^model_api:.*$", "model_api: openai-compatible/qwen3-14b", t, flags=re.M)
+          t = t.replace("model_api: openai-compatible/qwen3-14b\n",
+                        "model_api: openai-compatible/qwen3-14b\nmodel_base_url: https://example.com/v1\n")
           p.write_text(t)
           PY
           git add -A
@@ -83,7 +83,7 @@ jobs:
           MODEL_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
           JUDGE_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
           JUDGE_API_KEY: ${{ secrets.MODEL_API_KEY }}
-          JUDGE_MODEL: gemma-4-26b-it
+          JUDGE_MODEL: qwen3-14b
         run: |
           set +e
           uv run python eval/run.py /tmp/entry-local \
