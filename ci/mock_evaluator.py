@@ -24,7 +24,16 @@ async def main() -> int:
     uri = sys.argv[1] if len(sys.argv) > 1 else "ws://127.0.0.1:18081"
     workdir = tempfile.mkdtemp(prefix="mock-task-")
     frames = []
-    async with websockets.connect(uri, max_size=16 * 1024 * 1024) as ws:
+    ws = None
+    for attempt in range(20):  # serve container may still be starting
+        try:
+            ws = await websockets.connect(uri, max_size=16 * 1024 * 1024)
+            break
+        except Exception:
+            if attempt == 19:
+                raise
+            await asyncio.sleep(2)
+    async with ws:
         await ws.send(json.dumps({
             "type": "task", "instruction": TASK, "workdir": "/app",
             "limits": {"agent_timeout_sec": 600, "exec_timeout_sec": 60,

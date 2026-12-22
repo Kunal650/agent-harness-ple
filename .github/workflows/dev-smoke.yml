@@ -37,11 +37,10 @@ jobs:
             -e MODEL_API_KEY=mock \
             -e MODEL_NAME=mock \
             harness-serve:ci
-          for i in $(seq 1 30); do
-            if python3 -c "import socket; socket.create_connection(('127.0.0.1',18081),2)" 2>/dev/null; then break; fi
-            sleep 2
-          done
-          python3 ci/mock_evaluator.py ws://127.0.0.1:18081
+          sleep 3
+          docker ps -a --filter name=harness-serve
+          docker logs harness-serve 2>&1 | tail -20 || true
+          python3 ci/mock_evaluator.py ws://127.0.0.1:18081 || { docker logs harness-serve 2>&1 | tail -40; exit 1; }
           docker logs harness-serve 2>&1 | tail -5 || true
           docker rm -f harness-serve
           kill $MOCK_PID
