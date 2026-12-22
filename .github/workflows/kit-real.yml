@@ -1,0 +1,77 @@
+name: kit-real
+# Official google-research/ple kit, pinned commit, approved by Kunal 2026-12-22.
+# Stages: validate (real submission.yaml) -> build (real entry) ->
+# check (local copy declared openai-compatible/mock + --model-base-url to
+# ci/mock_model.py, so model/listen/smoke/mcp stages run with NO real model
+# endpoint and NO gated data). HF_TOKEN is NOT passed to this job at all:
+# kit check does not need it (only eval/run.py does).
+# No artifact uploads. Logs: kit stage summary only.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  KIT_REPO: https://github.com/google-research/ple.git
+  KIT_SHA: 5cf736f8b6e6f28eea71cae52de0c3bedaa88fa2
+jobs:
+  kit-real:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install uv (pinned)
+        run: pip install uv==0.11.23
+      - name: Clone kit at pinned commit and verify HEAD
+        run: |
+          git clone --filter=blob:none "$KIT_REPO" /tmp/ple-kit
+          cd /tmp/ple-kit
+          git checkout "$KIT_SHA"
+          test "$(git rev-parse HEAD)" = "$KIT_SHA"
+          git log -1 --oneline
+      - name: Kit validate + models (real submission.yaml)
+        working-directory: /tmp/ple-kit
+        run: |
+          uv run python -m kit validate "$GITHUB_WORKSPACE"
+          uv run python -m kit models
+      - name: Kit build (real entry, Docker)
+        working-directory: /tmp/ple-kit
+        run: uv run python -m kit build "$GITHUB_WORKSPACE" --work /tmp/kitwork-build
+      - name: Prepare local-model copy of entry (mock endpoint)
+        run: |
+          rm -rf /tmp/entry-local
+          cp -r "$GITHUB_WORKSPACE" /tmp/entry-local
+          cd /tmp/entry-local
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path("submission.yaml")
+          t = p.read_text()
+          t = re.sub(r"^model_api:.*$", "model_api: openai-compatible/mock", t, flags=re.M)
+          t = t.replace("model_api: openai-compatible/mock\n",
+                        "model_api: openai-compatible/mock\nmodel_base_url: https://example.com/v1\n")
+          p.write_text(t)
+          print(p.read_text())
+          PY
+          git -C /tmp/entry-local add -A
+          git -C /tmp/entry-local -c user.name=ci -c user.email=ci@example.com commit -qm "local mock model copy (CI only)" || true
+      - name: Start mock model
+        run: |
+          nohup python3 ci/mock_model.py > /tmp/mock.log 2>&1 &
+          sleep 2
+          curl -s http://127.0.0.1:18080/v1/models
+      - name: Kit check (model/listen/smoke/mcp/artifacts, mock endpoint)
+        working-directory: /tmp/ple-kit
+        env:
+          MODEL_API_KEY: mock-key-not-a-secret
+        run: |
+          uv run python -m kit check /tmp/entry-local \
+            --model-base-url http://127.0.0.1:18080/v1 \
+            --work /tmp/kitwork-check 2>&1 | tail -60
+      - name: Stage summary (sanitized)
+        if: always()
+        run: |
+          echo "disk:"; df -h / | tail -1
+          ls /tmp/kitwork-check 2>/dev/null || echo "no kitwork-check dir"
+          cat /tmp/kitwork-check/check.json 2>/dev/null | head -c 3000 || true
