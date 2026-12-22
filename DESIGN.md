@@ -193,3 +193,12 @@ Fallback 27 Dec unchanged.
 - Run 51021826304 wind: health models+chat HTTP 200, model_calls=10, in_tok=71933, elapsed 388s, then 502, score 0.0, no deliverable zip. Root cause: trim 160k chars (~40k tok) still exceeds hardened notebook 32k ctx.
 - Fix b29812d: trim 70k chars (~18k tok), tool caps 12k/16k/12k, 502 shrink to 35k. Tests pass. Not yet live-verified.
 - Retry 51024320760: health models+chat HTTP 502, model_calls=0, score 0.0 — session/tunnel dead again despite auto-restart. Kunal restart + secret update needed before batch; verify wind deliverable/model_calls sustained first.
+
+## Final restart run + dev-run STOP decision (2026-12-22)
+- Secrets updated 09:58 UTC. Run 51028338487 wind trials=1: health models+chat HTTP 200, model_calls=13, in_tok=115356, out_tok=8787, elapsed_s=613, then model call HTTP 502 after retries, score 0.0, status ok, 13m52s job. Deliverables: only capture.json + final_message.md, no submission.zip.
+- Pattern across restarts: session sustains ~10-13 calls / ~6-18 min then tunnel/server dies (502), despite context trim fixes (70k chars) and notebook auto-restart. Blocker is model serving stability, not protocol/harness (kit-real PASS, mock PASS, grading pipeline validated).
+- DECISION: stop Kaggle-GPU dev runs. Do NOT ask Kunal to restart again. Fallback writeup plan:
+  1. Writeup framed on design + failure analysis: context-overflow deaths, 502 serving instability, deliverable-first discipline, cost/context control, mock + kit-check evidence, sanitized dev attempt table (all score 0, model_calls/tokens/elapsed).
+  2. Figures: architecture, score-vs-cost (dev attempts + published model prices/Neon rationale), failure breakdown (502/context/no-deliverable counts).
+  3. Artifacts: submit harness code + mock/kit artifacts honestly labelled; document dev model mismatch per rules. Stage 1 gate risk high, stated plainly.
+  4. Remaining: writeup ≤2000 words, 3 figures, cover, final kit validate, Kunal review + submit target 4 Jan. No more model-hosting restarts unless Kunal himself offers.
