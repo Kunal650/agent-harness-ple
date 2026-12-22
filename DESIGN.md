@@ -253,3 +253,23 @@ Fallback 27 Dec unchanged.
 - Budget raised 60 then 80 (flash-lite free ~500/day), write-force nudge + required tool choice, deterministic zip packaging.
 - Runs 51060806234/51065819592/51067864746: model_calls 55/58/71, writes 5/0/3, bash=0, no submission.zip packaged, score 0 each. Blocker now deliverable discipline/path, not serving/quota (no 429).
 - Next: packaging search deliverable filenames anywhere; stronger model or fewer planner calls; do not burn quota same-day.
+
+## Packaging fix + run 51070980962 (2026-12-22)
+- Fix 8faad5b: package_script searches whole workdir (cwd/workdir//app/
+  /filesystem) for exact deliverable basenames (newest, input/reference
+  excluded), copies to output/, builds+verifies submission.zip
+  (namelist/testzip), fallback fresh extension files. Write-path
+  normalization to output/<basename> for zip tasks. Planner budget
+  8->4 calls, force write/bash after 4 read-only calls (was 10),
+  worker prompt canonical output/<filename> first. Tests pass incl.
+  wrong-path packaging.
+- Run 51070980962 wind budget60 flash-lite: job success 9m3s,
+  phase_calls planner4/worker42/verifier3/fix3, model_calls=57,
+  elapsed 308s, PACKAGED output/submission.zip with all 5 internal
+  files, missing=[], bad=None. Score still 0.0.
+- Likely cause: zip staged at /filesystem/output (exec cwd) while
+  instruction candidate path is /filesystem/<task>/output/
+  submission.zip. Fix after run: stage into EVERY candidate zip
+  directory from instruction + output/ + workdir/output. Unit-tested,
+  NOT yet live-verified (one-run quota care). Next run should confirm
+  grader-visible zip location before more quota burn.

@@ -311,3 +311,7 @@ dev task first; gated logs/artifacts never uploaded publicly.
 
 ## Gemini API dev evidence 2026-12-22
 Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no quota 429. Thought_signature must be echoed; non-streaming preserves it. Scores still 0: budget/write discipline, not serving.
+- 2026-12-22 packaging run 51070980962: whole-workdir packaging built
+  submission.zip with all 5 internal files (missing=[]) yet score 0;
+  zip root likely one level too high vs instruction candidate path.
+  Staging now covers every candidate zip directory; live verify next.

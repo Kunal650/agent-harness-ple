@@ -191,6 +191,8 @@ def test_normalize_and_package_wrong_paths():
             f.write("# basis\n")
         with open(os.path.join(td, "input", "plan.dxf"), "w") as f:
             f.write("INPUT COPY MUST NOT PACKAGE")
+        dels = dels + [os.path.join(td, "taskdir", "output",
+                                    "submission.zip")]
         script = package_script(dels, time.time() - 60, td)
         r = subprocess.run(["bash", "-c", script], cwd=td,
                            capture_output=True, text=True)
@@ -200,6 +202,10 @@ def test_normalize_and_package_wrong_paths():
             assert sorted(z.namelist()) == ["basis.md",
                                             "schedule.xlsx"]
             assert z.testzip() is None
+        # Also staged into the absolute candidate zip directory.
+        zpath2 = os.path.join(td, "taskdir", "output",
+                              "submission.zip")
+        assert os.path.exists(zpath2)
 
 
 if __name__ == "__main__":

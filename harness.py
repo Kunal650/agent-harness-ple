@@ -139,8 +139,18 @@ def package_script(deliverables: list[str], started: float,
     wanted = [d.rsplit("/", 1)[-1] for d in deliverables
               if not d.endswith("submission.zip")
               and d.rsplit("/", 1)[-1] != "task.md"]
+    # Stage into EVERY candidate zip directory: instruction may name
+    # /filesystem/<task>/output/submission.zip while exec cwd is
+    # /filesystem, so plain output/ lands one level too high (run
+    # 51070980962 packaged all 5 files yet scored 0).
+    zip_dirs = []
+    for d in deliverables:
+        if d.endswith("submission.zip") and "/" in d:
+            zd = d.rsplit("/", 1)[0]
+            if zd not in zip_dirs:
+                zip_dirs.append(zd)
     cfg = _json.dumps({"wanted": wanted, "started": started,
-                       "workdir": workdir})
+                       "workdir": workdir, "zip_dirs": zip_dirs})
     return (
         "python3 - <<'PY'\n"
         "import json, os, shutil, zipfile\n"
@@ -185,8 +195,9 @@ def package_script(deliverables: list[str], started: float,
         "                if cur is None or st.st_mtime>cur[1]:\n"
         "                    found[f]=(p,st.st_mtime,st.st_size)\n"
         "out_dirs=[]\n"
-        "for d in ['output', os.path.join(CFG['workdir'],'output')\n"
-        "          if CFG['workdir'] else '']:\n"
+        "for d in CFG.get('zip_dirs',[])+['output',\n"
+        "        os.path.join(CFG['workdir'],'output')\n"
+        "        if CFG['workdir'] else '']:\n"
         "    if d and d not in out_dirs: out_dirs.append(d)\n"
         "if not found:\n"
         "    print('NO FILES TO PACKAGE wanted=',wanted,'roots=',roots)\n"
