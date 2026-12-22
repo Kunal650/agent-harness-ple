@@ -273,3 +273,20 @@ Fallback 27 Dec unchanged.
   directory from instruction + output/ + workdir/output. Unit-tested,
   NOT yet live-verified (one-run quota care). Next run should confirm
   grader-visible zip location before more quota burn.
+
+## Candidate-dir zip staging live run 51073311817 (2026-12-22)
+- Fix c0a52fe live-verified for LOCATION: run 51073311817 wind
+  budget45 flash-lite, job success ~8m52s, health/probe 200.
+  phase_calls planner4/worker35/verifier3, model_calls=44,
+  in_tok=594953 out_tok=6655 elapsed 236s, budget exhausted.
+- PACKAGED zip at grader candidate path
+  /filesystem/<task>/output/submission.zip (19643B, captured in
+  artifacts + deliverables), all 5 internal files, missing=[],
+  bad=None. Score STILL 0.0 status ok.
+- Location hypothesis refuted: zip is grader-visible with correct
+  internal names, so zero is now content/format quality (write_file=0,
+  bash=0 in trajectory counts; packaged files likely placeholder or
+  invalid xlsx/pdf/dxf the checks reject). No batch run (score=0 gate).
+- Next lever is deliverable CONTENT validity: deterministic generators
+  for xlsx/pdf/dxf/md from extracted numbers, or stronger model;
+  more zip-path fixes will not move score.

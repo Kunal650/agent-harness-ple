@@ -315,3 +315,7 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   submission.zip with all 5 internal files (missing=[]) yet score 0;
   zip root likely one level too high vs instruction candidate path.
   Staging now covers every candidate zip directory; live verify next.
+- 2026-12-22 run 51073311817 (budget45 flash-lite): zip staged at
+  grader candidate path with all 5 files (missing=[]) yet score 0.0,
+  model_calls=44. Packaging/location solved; blocker is now
+  deliverable content/format validity, not serving, quota, or paths.
