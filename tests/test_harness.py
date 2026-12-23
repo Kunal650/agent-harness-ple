@@ -11,7 +11,8 @@ from harness import (CallBudgetExhausted, Harness, ModelClient,
                      TaskContext, Transport, calc,
                      extract_deliverables, generate_from_spec,
                      normalize_write_path, package_script,
-                     parse_spec_text, validate_deliverable)
+                     parse_spec_text, spec_richness,
+                     validate_deliverable)
 
 
 def test_calc():
@@ -286,6 +287,7 @@ def test_package_repairs_invalid_files():
         assert "REPAIRED lateral_schedule.xlsx" in r.stdout, \
             r.stdout + r.stderr
         assert "PACKAGED" in r.stdout and "missing= []" in r.stdout
+        assert "COMPLETENESS" in r.stdout and "zip_bytes=" in r.stdout
         with zipfile.ZipFile(os.path.join(
                 td, "output", "submission.zip")) as z:
             assert sorted(z.namelist()) == sorted(WANTED5)
@@ -314,6 +316,100 @@ def test_emit_deliverables_tool():
     asyncio.run(run())
 
 
+
+RICH_SPEC = {
+    "title": "Wind Diaphragm Shear",
+    "summary": "x" * 100,
+    "key_results": [{"name": f"R{i}", "value": i * 1.5, "unit": "kN",
+                     "source": "calc"} for i in range(5)],
+    "sections": [{"heading": f"S{i}", "body": "body text here"}
+                 for i in range(3)],
+    "calculations": [f"calc {i} = {i}" for i in range(5)],
+    "assumptions": ["a1", "a2", "a3"],
+    "tables": [
+        {"file": "lateral_schedule.xlsx", "sheet": "Schedule",
+         "columns": ["Line", "Shear", "Unit"],
+         "rows": [[f"L{i}", i * 10, "kN"] for i in range(5)]},
+        {"file": "constraint_register.xlsx", "sheet": "Constraints",
+         "columns": ["Check", "Util", "Status"],
+         "rows": [[f"C{i}", 0.5, "OK"] for i in range(5)]}],
+    "drawing": {"lines": [[i, 0, i, 6] for i in range(6)],
+                "texts": [[0, 7, "PLAN"], [1, 1, "A"], [2, 2, "B"]]},
+}
+
+
+def test_spec_richness_and_budgets():
+    thin = spec_richness(MOCK_SPEC, WANTED5)
+    assert not thin["rich"] and thin["missing"], thin
+    rich = spec_richness(RICH_SPEC, WANTED5)
+    assert rich["rich"], rich
+    os.environ["HARNESS_CALL_BUDGET"] = "60"
+    try:
+        h = Harness.__new__(Harness)
+        # __init__ needs transport/model; use fakes via object()
+        h2 = Harness(object(), object())
+        assert h2.budgets == {"planner": 3, "worker": 43,
+                              "verifier": 4, "fix": 8}, h2.budgets
+    finally:
+        del os.environ["HARNESS_CALL_BUDGET"]
+
+
+def test_early_emit_forced():
+    """Worker exploring with bash must be forced onto emit tool only
+    by tool-call 8, and cannot finish before second emit."""
+    offered = []
+
+    def tool_call(name, args, cid):
+        return {"role": "assistant", "content": "", "tool_calls": [
+            {"id": cid, "type": "function", "function": {
+                "name": name, "arguments": json.dumps(args)}}]}
+
+    replies = [tool_call("bash", {"command": "ls"}, f"b{i}")
+               for i in range(8)]
+    replies.append(tool_call("emit_deliverables",
+                             {"spec": RICH_SPEC}, "e1"))
+    replies += [tool_call("bash", {"command": "ls"}, f"c{i}")
+                for i in range(12)]
+    replies.append(tool_call("emit_deliverables",
+                             {"spec": RICH_SPEC}, "e2"))
+    replies.append({"role": "assistant", "content": "done worker"})
+    state = {"i": 0}
+
+    def opener(payload):
+        offered.append([t["function"]["name"]
+                        for t in payload.get("tools") or []])
+        msg = replies[min(state["i"], len(replies) - 1)]
+        state["i"] += 1
+        return {"choices": [{"message": msg}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5}}
+
+    async def run():
+        ev = FakeEvaluator()
+        transport = Transport(ev.send, ev.recv)
+        await transport.start()
+        os.environ["HARNESS_CALL_BUDGET"] = "60"
+        try:
+            harness = Harness(transport,
+                              ModelClient(model="mock", opener=opener))
+        finally:
+            del os.environ["HARNESS_CALL_BUDGET"]
+        ctx = TaskContext(instruction="wind task",
+                          limits={"agent_timeout_sec": 3600})
+        ctx.deliverables = ["output/submission.zip"] + WANTED5
+        final = await harness.agent(
+            "worker", "sys", "user",
+            __import__("harness").TOOLS_ALL, ctx,
+            wrap_up_at=ctx.deadline, min_tool_calls=0)
+        assert final == "done worker", final
+        # Turn 9 (index 8) offered ONLY emit_deliverables.
+        assert offered[8] == ["emit_deliverables"], offered[8]
+        # Second emit forced after +12 tool calls: some later turn
+        # also offered only emit.
+        assert offered.count(["emit_deliverables"]) >= 2, offered
+        for name in WANTED5:
+            assert f"output/{name}" in ev.files
+    asyncio.run(run())
+
 if __name__ == "__main__":
     test_calc(); test_extract_deliverables(); test_full_solve_protocol()
     test_model_retry_strips_params_on_400()
@@ -322,4 +418,6 @@ if __name__ == "__main__":
     test_generators_mock_spec()
     test_package_repairs_invalid_files()
     test_emit_deliverables_tool()
+    test_spec_richness_and_budgets()
+    test_early_emit_forced()
     print("ALL TESTS PASS")

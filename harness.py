@@ -619,6 +619,56 @@ def parse_spec_text(text):
     return {"title": title, "lines": lines[:200], "tables": tables}
 
 
+def spec_richness(spec, wanted=None):
+    """Content-depth gate for an emitted spec (counts only, no content).
+
+    Run 51252507269 scored 0 with a 5643B zip: files existed/valid but
+    the spec was thin/incomplete. Minimums force a richer second emit.
+    """
+    spec = spec or {}
+    wanted = wanted or []
+    tables = _spec_tables(spec)
+    drawing = spec.get("drawing") or {}
+    counts = {
+        "key_results": len(spec.get("key_results") or []),
+        "sections": len(spec.get("sections") or []),
+        "calculations": len(spec.get("calculations") or []),
+        "assumptions": len(spec.get("assumptions") or []),
+        "summary_chars": len(str(spec.get("summary") or "")),
+        "tables": len(tables),
+        "table_rows": sum(len(t["rows"]) for t in tables),
+        "drawing_lines": len(drawing.get("lines") or []),
+        "drawing_texts": len(drawing.get("texts") or []),
+    }
+    missing = []
+    if counts["key_results"] < 5:
+        missing.append(f"key_results {counts['key_results']}/5")
+    if counts["sections"] < 3:
+        missing.append(f"sections {counts['sections']}/3")
+    if counts["calculations"] < 5:
+        missing.append(f"calculations {counts['calculations']}/5")
+    if counts["assumptions"] < 3:
+        missing.append(f"assumptions {counts['assumptions']}/3")
+    if counts["summary_chars"] < 80:
+        missing.append(f"summary_chars {counts['summary_chars']}/80")
+    sheet_files = [w for w in wanted
+                   if w.rsplit(".", 1)[-1].lower() in ("xlsx", "csv")]
+    for fname in sheet_files:
+        match = [t for t in tables
+                 if t["file"].rsplit("/", 1)[-1] == fname]
+        rows = max([len(t["rows"]) for t in match], default=0)
+        cols = max([len(t["columns"]) for t in match], default=0)
+        if rows < 5 or cols < 3:
+            missing.append(f"table {fname} rows {rows}/5 cols {cols}/3")
+    if any(w.lower().endswith(".dxf") for w in wanted):
+        if counts["drawing_lines"] < 6:
+            missing.append(f"drawing_lines {counts['drawing_lines']}/6")
+        if counts["drawing_texts"] < 3:
+            missing.append(f"drawing_texts {counts['drawing_texts']}/3")
+    return {"counts": counts, "missing": missing,
+            "rich": not missing}
+
+
 def package_script(deliverables: list[str], started: float,
                    workdir: str = "") -> str:
     """Deterministic submission.zip builder run inside task container.
@@ -649,7 +699,8 @@ def package_script(deliverables: list[str], started: float,
     gen_src = "\n\n".join(_inspect.getsource(fn) for fn in (
         _xml_escape, _col_letter, _norm_rows, make_xlsx, make_pdf,
         make_dxf, _spec_tables, _spec_lines, make_md, make_csv,
-        validate_deliverable, generate_from_spec, parse_spec_text))
+        validate_deliverable, generate_from_spec, parse_spec_text,
+        spec_richness))
     repair = (
         # Validate every wanted file; repair invalid/missing/tiny
         # ones deterministically from _spec.json or harvested notes.
@@ -747,6 +798,7 @@ def package_script(deliverables: list[str], started: float,
         "                if cur is None or st.st_mtime>cur[1]:\n"
         "                    found[f]=(p,st.st_mtime,st.st_size)\n"
         + repair +
+        "gate_bad=[]\nfor name in wanted:\n    if name not in found: gate_bad.append(name+':missing'); continue\n    try:\n        data=open(found[name][0],'rb').read()\n        ok,reason=validate_deliverable(name,data)\n        ext=os.path.splitext(name)[1].lower()\n        if not ok: gate_bad.append(name+':'+reason)\n        elif len(data)<tiny.get(ext,0):\n            gate_bad.append(name+':tiny'+str(len(data)))\n    except OSError as e: gate_bad.append(name+':'+str(e))\nprint('COMPLETENESS','PASS' if not gate_bad else 'FAIL','bad=',gate_bad,'sizes=',{n:found[n][2] if n in found else 0 for n in wanted})\n"
         "out_dirs=[]\n"
         "for d in CFG.get('zip_dirs',[])+['output',\n"
         "        os.path.join(CFG['workdir'],'output')\n"
@@ -770,7 +822,7 @@ def package_script(deliverables: list[str], started: float,
         "        with zipfile.ZipFile(target) as z:\n"
         "            bad=z.testzip(); names=z.namelist()\n"
         "        print('PACKAGED',target,names,'bad=',bad,\n"
-        "              'missing=',[w for w in wanted if w not in names])\n"
+        "              'missing=',[w for w in wanted if w not in names],'zip_bytes=',os.path.getsize(target))\n"
         "PY")
 
 
@@ -1169,6 +1221,7 @@ class Harness:
         self.budgets = budgets or {"planner": 25, "worker": 220,
                                    "verifier": 30, "fix": 60}
         self.phase_usage = {}
+        self.emit_stats = {}
         self.min_tool_calls = {"planner": 3, "worker": 15,
                                "verifier": 3, "fix": 5}
         # Free-tier mode: total cap <=18 attempts/task. Scale phase
@@ -1180,10 +1233,18 @@ class Harness:
             # count against cap, so leave headroom inside phase budgets.
             # Planner burned 8 calls on flash-lite runs and produced no
             # files; cap it hard, worker gets nearly everything.
-            self.budgets = {"planner": 4,
-                            "worker": max(6, cap - 4 - 6),
-                            "verifier": 3, "fix": 3}
-            self.min_tool_calls = {"planner": 2, "worker": 10,
+            # Reserve emit/verify/fix: worker exploration ate the
+            # whole budget in run 51252507269 (30 worker calls, thin
+            # zip). Planner 3, verifier 4, fix 6-8, 2 attempts spare
+            # for retries; worker still gets the majority.
+            planner = 3 if cap >= 30 else 2
+            verifier = 4 if cap >= 30 else 2
+            fix = 8 if cap >= 50 else 6
+            self.budgets = {"planner": planner,
+                            "worker": max(6, cap - planner - verifier
+                                          - fix - 2),
+                            "verifier": verifier, "fix": fix}
+            self.min_tool_calls = {"planner": 2, "worker": 16,
                                    "verifier": 1, "fix": 2}
 
     # -- tool execution -------------------------------------------------
@@ -1232,7 +1293,17 @@ class Harness:
                 await self.t.write_file(
                     "output/_spec.json",
                     json.dumps(spec, indent=2).encode())
-                return json.dumps({"emitted": report})
+                richness = spec_richness(spec, wanted)
+                self.emit_stats = richness
+                return json.dumps({
+                    "emitted": report, "richness": richness,
+                    "next": ("Spec meets depth minimums; verify numbers, "
+                             "then re-emit once more with any improved "
+                             "values before finishing."
+                             if richness["rich"] else
+                             "SPEC TOO THIN. Keep computing, then "
+                             "re-emit a richer spec fixing: "
+                             + "; ".join(richness["missing"]))})
             if name in ("mcp_list", "mcp_call"):
                 return await self._mcp(name, args, ctx)
             return f"unknown tool {name}"
@@ -1277,18 +1348,44 @@ class Harness:
         final = ""
         tool_calls_made = 0
         writes_made = 0
+        emits_made = 0
+        first_emit_at = None
+        last_emit_at = None
         nudges = 0
-        for _ in range(budget):
+        for turn in range(budget):
             if self.t.cancelled or time.time() > wrap_up_at:
                 break
             self._trim(messages)
-            force_write = (phase in ("worker", "fix") and writes_made == 0
-                           and tool_calls_made >= 4)
+            # Early-emit gate (run 51252507269: worker explored 30
+            # calls, zip thin/incomplete, score 0; old force_write
+            # even excluded emit_deliverables from offered tools).
+            # First emit forced by worker tool-call 8 (total ~call
+            # 11-12 with planner), second richer emit forced after
+            # +12 tool calls or when phase budget runs low, and a
+            # thin spec forces re-emit after +6. Only the emit tool
+            # is offered on forced turns.
+            remaining_turns = budget - turn
+            force_emit = False
+            binary_task = any(d.endswith(("submission.zip", ".xlsx",
+                                          ".pdf", ".dxf", ".csv"))
+                              for d in ctx.deliverables)
+            if phase in ("worker", "fix") and binary_task:
+                if emits_made == 0 and tool_calls_made >= 8:
+                    force_emit = True
+                elif (phase == "worker" and emits_made == 1
+                      and (tool_calls_made >= (first_emit_at or 0) + 12
+                           or remaining_turns <= 6)):
+                    force_emit = True
+                elif (emits_made >= 1
+                      and not self.emit_stats.get("rich")
+                      and tool_calls_made >= (last_emit_at or 0) + 6
+                      and remaining_turns > 2):
+                    force_emit = True
             use_tools = ([t for t in tools if t["function"]["name"]
-                          in ("write_file", "bash")] if force_write else tools)
+                          == "emit_deliverables"] if force_emit else tools)
             msg = await asyncio.to_thread(
                 self.model.chat, messages, use_tools, reasoning,
-                tool_choice="required" if force_write else "auto")
+                tool_choice="required" if force_emit else "auto")
             await self.t.notify({
                 "type": "usage", "model": self.model.model,
                 "input_tokens": self.model.usage.input_tokens,
@@ -1299,6 +1396,29 @@ class Harness:
                                       "extra_content")})
             calls = msg.get("tool_calls") or []
             if not calls:
+                # Emit gate only for zip/binary deliverable tasks;
+                # plain-text tasks may legitimately write_file only.
+                binary_task = any(
+                    d.endswith(("submission.zip", ".xlsx", ".pdf",
+                                ".dxf", ".csv"))
+                    for d in ctx.deliverables)
+                need_emits = (2 if (phase == "worker"
+                                    and self.budgets.get("worker", 99) <= 60)
+                              else 1) if binary_task else 0
+                if (phase in ("worker", "fix") and emits_made < need_emits
+                        and nudges < 6):
+                    nudges += 1
+                    messages.append({"role": "user", "content":
+                        "You cannot finish yet: emit_deliverables has "
+                        f"been called {emits_made} time(s), need "
+                        f"{need_emits}. Call emit_deliverables NOW with "
+                        "a rich spec (key_results>=5, sections>=3, "
+                        "calculations>=5, assumptions>=3, a >=5-row "
+                        ">=3-column table per spreadsheet deliverable, "
+                        "drawing lines>=6/texts>=3 if a .dxf is "
+                        "required). Use your best computed numbers; "
+                        "state assumptions where inputs were missing."})
+                    continue
                 if tool_calls_made < min_tool_calls and nudges < 3:
                     nudges += 1
                     messages.append({"role": "user", "content":
@@ -1321,19 +1441,32 @@ class Harness:
                 if fn["name"] in ("write_file", "bash",
                                   "emit_deliverables"):
                     writes_made += 1
+                if fn["name"] == "emit_deliverables":
+                    emits_made += 1
+                    if first_emit_at is None:
+                        first_emit_at = tool_calls_made
+                    last_emit_at = tool_calls_made
                 result = await self.run_tool(fn["name"], args, ctx)
                 messages.append({"role": "tool", "tool_call_id": call["id"],
                                  "content": result})
-            if (phase in ("worker", "fix") and writes_made == 0
-                    and tool_calls_made >= 4):
+            if (phase in ("worker", "fix") and emits_made == 0
+                    and tool_calls_made >= 5):
                 messages.append({"role": "user", "content":
-                    "STOP reading. You have made many tool calls and "
-                    "written NOTHING. Your next tool call MUST be "
-                    "emit_deliverables (preferred), write_file or bash "
-                    "creating a deliverable file at "
-                    "its exact required path (skeleton with correct "
-                    "format first, refine after). Reading more inputs "
-                    "before writing scores zero."})
+                    "EMIT DEADLINE: call emit_deliverables within your "
+                    "next 3 tool calls with your best current numbers "
+                    "(rich spec: key_results>=5, sections>=3, "
+                    "calculations>=5, tables>=5 rows per spreadsheet, "
+                    "drawing if .dxf required). A complete valid "
+                    "deliverable set early beats perfect exploration "
+                    "with no files. You will re-emit a richer spec "
+                    "later; exploration after first emit is fine."})
+            elif (phase == "worker" and emits_made == 1
+                    and tool_calls_made >= (first_emit_at or 0) + 9):
+                messages.append({"role": "user", "content":
+                    "SECOND EMIT SOON: re-emit emit_deliverables with "
+                    "improved/richer spec (fix any richness missing "
+                    "items from the emit result) within your next 3 "
+                    "tool calls, then verify files."})
         self.phase_usage[phase] = self.model.usage.calls - before
         return final
 
@@ -1393,11 +1526,17 @@ class Harness:
                 "verify each file after writing.",
                 f"Task:\n{ctx.instruction}\nWorkdir: {ctx.workdir}\n{hint}\n"
                 f"DELIVERABLES (canonical): {deliverables}\n"
-                "FIRST inventory + compute, then call emit_deliverables "
-                "with a structured spec (tables/drawing/sections/key "
-                "results) so code generates VALID xlsx/pdf/dxf/md files "
-                "in output/. Hand-written binary files score zero. "
-                "Refine by re-emitting. Never use "
+                "SCHEDULE (hard): inventory + compute for at most 8 "
+                "tool calls, then call emit_deliverables with a rich "
+                "structured spec (key_results>=5 with units/sources, "
+                "sections>=3, calculations>=5, assumptions>=3, one "
+                ">=5-row >=3-column table per spreadsheet deliverable "
+                "named by its exact file, drawing lines>=6/texts>=3 "
+                "if .dxf required) so code generates VALID "
+                "xlsx/pdf/dxf/md files in output/. Then keep "
+                "computing/verifying and re-emit a richer spec a "
+                "second time before finishing. Hand-written binary "
+                "files score zero. Never use "
                 "absolute /filesystem/... paths. The harness zips "
                 "output/ into output/submission.zip deterministically.\n"
                 f"Plan:\n{plan}",
@@ -1455,6 +1594,7 @@ class Harness:
                     f"model_calls={self.model.usage.calls} "
                     f"in_tok={self.model.usage.input_tokens} "
                     f"out_tok={self.model.usage.output_tokens} "
+                    f"emit_richness={self.emit_stats} "
                     f"elapsed_s={int(time.time()-ctx.started)} "
                     f"limit_s={ctx.limits.get('agent_timeout_sec')}]")
         return summary
