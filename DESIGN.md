@@ -313,3 +313,9 @@ Fallback 27 Dec unchanged.
   (~500/day) already ~490 requests used by today's runs. Next: one run
   wind budget<=40 on fresh quota (2026-12-23), check VALID/REPAIRED
   packaging lines + score; batch only if score>0.
+
+## Deterministic generators live run 51252507269 (2026-12-23)
+- Fresh-quota run on restored original first-account GEMINI_API_KEY (Kunal confirmed 2026-12-22 "Pehli key wapas secret mein daal di"; other-account key NOT used). wind-diaphragm-shear trials=1, model_source=gemini-api, gemini-3.5-flash-lite, call_budget=40. Job success 6m53s, health models+chat probe HTTP 200.
+- Diagnostics: phase_calls planner4/worker30/verifier3/fix3, model_calls=40 (budget exhausted), in_tok=468810, out_tok=5250, elapsed_s=176, task seconds=180, status ok, score STILL 0.0.
+- Packaging: REPAIR lateral_schedule.xlsx missing -> VALID lateral_schedule.xlsx xlsx ok (generator/repair path live-verified for that file). submission.zip staged at grader candidate path but only 5643B (vs 19643B all-5-files zip in run 51073311817), so deliverable set/content was incomplete/thin; no batch run (score=0 gate).
+- Next lever: force emit_deliverables earlier / reserve budget for emit+verify (worker burned 30 calls exploring), ensure all 5 deliverables generated from spec before budget end, richer numeric content. Do not burn more quota same-day without a code change.

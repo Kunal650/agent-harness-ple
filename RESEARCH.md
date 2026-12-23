@@ -325,3 +325,5 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   Mock-spec tests pass, openpyxl reads generated workbook (numeric
   cells). Not live-run same day: flash-lite quota ~490/500 used;
   run wind budget<=40 on fresh quota 2026-12-23.
+
+- 2026-12-23 run 51252507269 (fresh quota, restored original first-account key, wind budget40 flash-lite): health/probe 200, job success 6m53s, model_calls=40 budget exhausted (planner4/worker30/verifier3/fix3), in_tok=468810 out_tok=5250 elapsed_s=176, score 0.0 status ok. Packaging REPAIR lateral_schedule.xlsx missing -> VALID xlsx ok; submission.zip at grader path but only 5643B (incomplete/thin vs 19643B all-5 zip previously). Generator repair live-verified; blocker now budget allocation (emit too late/never complete) + content depth. No batch (score=0 gate).
