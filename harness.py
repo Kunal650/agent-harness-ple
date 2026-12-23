@@ -669,6 +669,577 @@ def spec_richness(spec, wanted=None):
             "rich": not missing}
 
 
+# ------------------------------------------------- template-aware filling
+# Run 51256380686: early emit + valid generic files, score still 0.
+# Tasks ship templates (xlsx/dxf) whose exact sheet/header/layer
+# structure generic files likely fail. So: discover template files in
+# the workdir, inspect STRUCTURE ONLY (sheet names, header/label text
+# capped, dims, DXF layers/entity counts/text labels capped), give
+# that map to the model, and fill the template preserving every other
+# part byte-for-byte. Spec mapping: tables matched to sheets by name
+# and columns matched to template headers; template_cells entries
+# [{file, sheet, cell|label, value, dx, dy}] write exact cells or the
+# cell beside a label; key_results fill beside matching labels;
+# drawing lines/texts carry an optional layer, drawing.replace_texts
+# swaps placeholder TEXT. Any failure falls back to generic files.
+# All functions self-contained for embedding in container scripts.
+
+def _norm_label(text):
+    import re
+    return re.sub(r"[^a-z0-9]+", " ", str(text or "").lower()).strip()
+
+
+def _cell_ref(col, row):
+    return f"{_col_letter(col)}{row + 1}"
+
+
+def _parse_ref(ref):
+    import re
+    m = re.match(r"^\$?([A-Za-z]+)\$?(\d+)$", str(ref or "").strip())
+    if not m:
+        return None
+    col = 0
+    for ch in m.group(1).upper():
+        col = col * 26 + (ord(ch) - 64)
+    return col - 1, int(m.group(2)) - 1
+
+
+def _xlsx_parts(data):
+    """Parse xlsx -> (parts dict, sheets [{name, part, cells}]).
+
+    cells: {(col,row): {"value": str|float|None, "style": str|None,
+    "formula": bool}}. Shared strings resolved."""
+    import io
+    import posixpath
+    import zipfile
+    import xml.etree.ElementTree as ET
+    parts = {}
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for name in z.namelist():
+            parts[name] = z.read(name)
+    if "xl/workbook.xml" not in parts:
+        raise ValueError("xlsx missing workbook")
+
+    def local(tag):
+        return tag.rsplit("}", 1)[-1]
+
+    shared = []
+    if "xl/sharedStrings.xml" in parts:
+        root = ET.fromstring(parts["xl/sharedStrings.xml"])
+        for si in root:
+            if local(si.tag) == "si":
+                shared.append("".join(
+                    t.text or "" for t in si.iter()
+                    if local(t.tag) == "t"))
+    rels = {}
+    if "xl/_rels/workbook.xml.rels" in parts:
+        root = ET.fromstring(parts["xl/_rels/workbook.xml.rels"])
+        for rel in root:
+            rels[rel.get("Id")] = rel.get("Target") or ""
+    wb = ET.fromstring(parts["xl/workbook.xml"])
+    sheets = []
+    for el in wb.iter():
+        if local(el.tag) != "sheet":
+            continue
+        rid = next((v for k, v in el.attrib.items()
+                    if k.endswith("}id") or k == "r:id"), "")
+        target = rels.get(rid, "")
+        if target.startswith("/"):
+            part = target.lstrip("/")
+        elif target:
+            part = posixpath.normpath(posixpath.join("xl", target))
+        else:
+            part = f"xl/worksheets/sheet{len(sheets) + 1}.xml"
+        cells = {}
+        if part in parts:
+            root = ET.fromstring(parts[part])
+            for c in root.iter():
+                if local(c.tag) != "c":
+                    continue
+                pos = _parse_ref(c.get("r") or "")
+                if pos is None:
+                    continue
+                ctype = c.get("t") or ""
+                value, formula = None, False
+                for child in c:
+                    tag = local(child.tag)
+                    if tag == "f":
+                        formula = True
+                    elif tag == "v":
+                        raw = child.text or ""
+                        if ctype == "s":
+                            try:
+                                value = shared[int(raw)]
+                            except (ValueError, IndexError):
+                                value = raw
+                        elif ctype in ("str", "e"):
+                            value = raw
+                        else:
+                            try:
+                                value = float(raw)
+                            except ValueError:
+                                value = raw
+                    elif tag == "is":
+                        value = "".join(t.text or "" for t in child.iter()
+                                        if local(t.tag) == "t")
+                cells[pos] = {"value": value, "style": c.get("s"),
+                              "formula": formula}
+        sheets.append({"name": el.get("name") or f"Sheet{len(sheets)+1}",
+                       "part": part, "cells": cells})
+    if not sheets:
+        raise ValueError("xlsx no sheets")
+    return parts, sheets
+
+
+def inspect_xlsx_template(data):
+    """Sanitized structure only: names/headers/labels capped."""
+    _parts, sheets = _xlsx_parts(data)
+    out = []
+    for sheet in sheets[:12]:
+        cells = sheet["cells"]
+        rows = {}
+        for (col, row), cell in cells.items():
+            if cell["value"] not in (None, ""):
+                rows.setdefault(row, {})[col] = cell["value"]
+        header_row, headers = None, []
+        for row in sorted(rows)[:15]:
+            vals = [str(rows[row][c])[:60] for c in sorted(rows[row])
+                    if isinstance(rows[row][c], str)]
+            if len(vals) >= 2:
+                header_row, headers = row, vals[:20]
+                break
+        labels = [str(rows[r][min(rows[r])])[:60] for r in sorted(rows)
+                  if isinstance(rows[r][min(rows[r])], str)][:25]
+        out.append({
+            "sheet": str(sheet["name"])[:40],
+            "rows": (max(rows) + 1) if rows else 0,
+            "cols": (max(c for r in rows.values() for c in r) + 1)
+                    if rows else 0,
+            "header_row": (header_row + 1) if header_row is not None
+                          else None,
+            "headers": headers, "labels": labels,
+            "formulas": sum(1 for c in cells.values() if c["formula"]),
+        })
+    return {"kind": "xlsx", "sheets": out}
+
+
+def _xlsx_set_cell(cells, col, row, value):
+    old = cells.get((col, row)) or {}
+    cells[(col, row)] = {"value": value, "style": old.get("style"),
+                         "formula": False}
+
+
+def _find_label_cell(cells, label):
+    want = _norm_label(label)
+    if not want:
+        return None
+    exact = [(c, r) for (c, r), cell in cells.items()
+             if isinstance(cell["value"], str)
+             and _norm_label(cell["value"]) == want]
+    if exact:
+        return sorted(exact, key=lambda p: (p[1], p[0]))[0]
+    part = [(c, r) for (c, r), cell in cells.items()
+            if isinstance(cell["value"], str)
+            and want in _norm_label(cell["value"])]
+    return sorted(part, key=lambda p: (p[1], p[0]))[0] if part else None
+
+
+def fill_xlsx_template(data, spec, filename=""):
+    """Fill template workbook from spec, preserving all other parts."""
+    import io
+    import os
+    import re
+    import zipfile
+    spec = spec or {}
+    parts, sheets = _xlsx_parts(data)
+    by_name = {_norm_label(s["name"]): s for s in sheets}
+    base = os.path.basename(filename or "")
+    filled = 0
+
+    def pick_sheet(name):
+        return by_name.get(_norm_label(name)) or sheets[0]
+
+    for table in _spec_tables(spec):
+        tfile = os.path.basename(table["file"] or "")
+        if tfile and base and tfile != base:
+            continue
+        sheet = pick_sheet(table["sheet"])
+        cells = sheet["cells"]
+        columns = [str(c) for c in table["columns"]]
+        # Header row = row matching most spec column names.
+        header_row, col_map = None, {}
+        if columns:
+            best = 0
+            for row in range(0, 20):
+                row_labels = {_norm_label(cells[(c, row)]["value"]): c
+                              for c in range(0, 40)
+                              if (c, row) in cells
+                              and isinstance(cells[(c, row)]["value"], str)}
+                hits = {i: row_labels[_norm_label(col)]
+                        for i, col in enumerate(columns)
+                        if _norm_label(col) in row_labels}
+                if len(hits) > best:
+                    best, header_row, col_map = len(hits), row, hits
+            if best == 0:
+                header_row = None
+        if header_row is None:
+            # No matching headers: first empty-ish row after labels,
+            # write spec columns as header then rows positionally.
+            used = [r for (_c, r), cell in cells.items()
+                    if cell["value"] not in (None, "")]
+            header_row = (max(used) + 1) if used else 0
+            for i, col in enumerate(columns):
+                _xlsx_set_cell(cells, i, header_row, col)
+                filled += 1
+            col_map = {i: i for i in range(len(columns))}
+        width = max([len(columns)] + [len(r) for r in table["rows"]])
+        for i in range(width):
+            col_map.setdefault(i, i)
+        for r_off, row in enumerate(table["rows"]):
+            for i, value in enumerate(row):
+                if value in (None, ""):
+                    continue
+                _xlsx_set_cell(cells, col_map[i],
+                               header_row + 1 + r_off, value)
+                filled += 1
+    for entry in spec.get("template_cells") or []:
+        if not isinstance(entry, dict):
+            continue
+        efile = os.path.basename(str(entry.get("file") or ""))
+        if efile and base and efile != base:
+            continue
+        sheet = pick_sheet(entry.get("sheet") or "")
+        pos = _parse_ref(entry.get("cell") or "")
+        if pos is None and entry.get("label"):
+            found = _find_label_cell(sheet["cells"], entry["label"])
+            if found:
+                pos = (found[0] + int(entry.get("dx", 1)),
+                       found[1] + int(entry.get("dy", 0)))
+        if pos is not None and "value" in entry:
+            _xlsx_set_cell(sheet["cells"], pos[0], pos[1],
+                           entry["value"])
+            filled += 1
+    if not filled:
+        # Last resort: key_results beside matching label cells.
+        for kr in spec.get("key_results") or []:
+            if not isinstance(kr, dict):
+                continue
+            for sheet in sheets:
+                found = _find_label_cell(sheet["cells"],
+                                         kr.get("name") or "")
+                if found:
+                    _xlsx_set_cell(sheet["cells"], found[0] + 1,
+                                   found[1], kr.get("value"))
+                    filled += 1
+                    break
+    if not filled:
+        raise ValueError("no spec values mapped into xlsx template")
+
+    ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    for sheet in sheets:
+        rows = {}
+        for (col, row), cell in sheet["cells"].items():
+            rows.setdefault(row, []).append((col, cell))
+        row_xml = []
+        max_col = max([c for c, _r in sheet["cells"]], default=0)
+        max_row = max(rows, default=0)
+        for row in sorted(rows):
+            tds = []
+            for col, cell in sorted(rows[row]):
+                ref = _cell_ref(col, row)
+                style = (f' s="{cell["style"]}"'
+                         if cell.get("style") else "")
+                val = cell["value"]
+                if val in (None, ""):
+                    tds.append(f'<c r="{ref}"{style}/>')
+                elif isinstance(val, bool):
+                    tds.append(f'<c r="{ref}"{style} t="b">'
+                               f'<v>{1 if val else 0}</v></c>')
+                elif isinstance(val, (int, float)):
+                    tds.append(f'<c r="{ref}"{style}><v>{val!r}</v></c>')
+                else:
+                    try:
+                        num = float(str(val).replace(",", ""))
+                        tds.append(f'<c r="{ref}"{style}>'
+                                   f'<v>{num!r}</v></c>')
+                    except ValueError:
+                        tds.append(f'<c r="{ref}"{style} t="inlineStr">'
+                                   f'<is><t>{_xml_escape(val)}</t>'
+                                   f'</is></c>')
+            row_xml.append(f'<row r="{row + 1}">{"".join(tds)}</row>')
+        dim = f"A1:{_cell_ref(max_col, max_row)}"
+        original = parts.get(sheet["part"], b"").decode(
+            "utf-8", "replace")
+        # Preserve sheetPr/sheetViews/cols/merges etc: swap only
+        # sheetData + dimension in the original XML when present.
+        if "<sheetData" in original:
+            new = re.sub(r"<sheetData[^>]*/>|<sheetData[^>]*>.*?</sheetData>",
+                         "<sheetData>" + "".join(row_xml) + "</sheetData>",
+                         original, count=1, flags=re.S)
+            new = re.sub(r'(<dimension[^>]*ref=")[^"]*(")',
+                         r"\g<1>" + dim + r"\g<2>", new, count=1)
+            parts[sheet["part"]] = new.encode()
+        else:
+            parts[sheet["part"]] = (
+                '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                f'<worksheet xmlns="{ns}"><dimension ref="{dim}"/>'
+                "<sheetData>" + "".join(row_xml)
+                + "</sheetData></worksheet>").encode()
+    # Stale calc chain breaks some readers after cell edits; drop it
+    # and force recalculation on load so template formulas refresh.
+    parts.pop("xl/calcChain.xml", None)
+    if "[Content_Types].xml" in parts:
+        ct = parts["[Content_Types].xml"].decode("utf-8", "replace")
+        ct = re.sub(r'<Override[^>]*calcChain[^>]*/>', "", ct)
+        parts["[Content_Types].xml"] = ct.encode()
+    wb = parts["xl/workbook.xml"].decode("utf-8", "replace")
+    if "<calcPr" in wb:
+        wb = re.sub(r"<calcPr[^>]*/>",
+                    '<calcPr fullCalcOnLoad="1"/>', wb, count=1)
+    else:
+        wb = wb.replace("</workbook>",
+                        '<calcPr fullCalcOnLoad="1"/></workbook>')
+    parts["xl/workbook.xml"] = wb.encode()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, blob in parts.items():
+            z.writestr(name, blob)
+    return buf.getvalue()
+
+
+def _dxf_pairs(data):
+    text = data.decode("ascii", "replace")
+    lines = text.splitlines()
+    pairs = []
+    for i in range(0, len(lines) - 1, 2):
+        try:
+            code = int(lines[i].strip())
+        except ValueError:
+            continue
+        pairs.append((code, lines[i + 1].rstrip("\r")))
+    return pairs
+
+
+def inspect_dxf_template(data):
+    """Sanitized structure only: layers/counts/labels capped."""
+    pairs = _dxf_pairs(data)
+    layers, counts, texts = [], {}, []
+    section = ""
+    for i, (code, value) in enumerate(pairs):
+        if code == 2 and i and pairs[i - 1] == (0, "SECTION"):
+            section = value.strip()
+        if code == 0 and section == "ENTITIES":
+            counts[value.strip()] = counts.get(value.strip(), 0) + 1
+        if code == 8 and value.strip() not in layers:
+            layers.append(value.strip()[:40])
+        if code == 1 and i and pairs[i - 1][0] == 0:
+            pass
+    # TEXT entity labels: value of code 1 inside TEXT entities.
+    entity = ""
+    for code, value in pairs:
+        if code == 0:
+            entity = value.strip()
+        elif code == 1 and entity in ("TEXT", "MTEXT") \
+                and len(texts) < 25:
+            texts.append(value.strip()[:60])
+    return {"kind": "dxf", "layers": layers[:25],
+            "entity_counts": dict(list(counts.items())[:20]),
+            "texts": texts}
+
+
+def fill_dxf_template(data, spec):
+    """Preserve template DXF verbatim; swap placeholder texts and
+    append spec entities (with layers) inside ENTITIES section."""
+    spec = spec or {}
+    drawing = spec.get("drawing") or {}
+    pairs = _dxf_pairs(data)
+    if not pairs:
+        raise ValueError("dxf template unparsable")
+    replace = {str(k): str(v) for k, v in
+               (drawing.get("replace_texts") or {}).items()}
+    entity, swapped = "", 0
+    new_pairs = []
+    for code, value in pairs:
+        if code == 0:
+            entity = value.strip()
+        if code == 1 and entity in ("TEXT", "MTEXT") \
+                and value.strip() in replace:
+            value = replace[value.strip()]
+            swapped += 1
+        new_pairs.append((code, value))
+    added = []
+
+    def pair(code, value):
+        added.append((code, str(value)))
+
+    for ln in drawing.get("lines") or []:
+        try:
+            x1, y1, x2, y2 = [float(v) for v in ln[:4]]
+        except (TypeError, ValueError, IndexError):
+            continue
+        layer = str(ln[5])[:40] if len(ln) > 5 and ln[5] else "PLAN"
+        pair(0, "LINE"); pair(8, layer)
+        pair(10, x1); pair(20, y1); pair(30, 0.0)
+        pair(11, x2); pair(21, y2); pair(31, 0.0)
+        if len(ln) > 4 and ln[4]:
+            pair(0, "TEXT"); pair(8, "LABELS")
+            pair(10, (x1 + x2) / 2); pair(20, (y1 + y2) / 2)
+            pair(30, 0.0); pair(40, 0.25); pair(1, str(ln[4])[:250])
+    for tx in drawing.get("texts") or []:
+        try:
+            if len(tx) >= 4 and isinstance(tx[2], (int, float)):
+                x, y, size, text = float(tx[0]), float(tx[1]), \
+                    float(tx[2]), str(tx[3])
+                layer = str(tx[4])[:40] if len(tx) > 4 and tx[4] \
+                    else "LABELS"
+            else:
+                x, y, size, text = float(tx[0]), float(tx[1]), 0.25, \
+                    str(tx[2])
+                layer = str(tx[3])[:40] if len(tx) > 3 and tx[3] \
+                    else "LABELS"
+        except (TypeError, ValueError, IndexError):
+            continue
+        pair(0, "TEXT"); pair(8, layer)
+        pair(10, x); pair(20, y); pair(30, 0.0)
+        pair(40, size); pair(1, text[:250])
+    if not added and not swapped:
+        raise ValueError("no spec drawing mapped into dxf template")
+    # Insert before ENTITIES ENDSEC; else new section before EOF.
+    section, insert_at = "", None
+    for i, (code, value) in enumerate(new_pairs):
+        if code == 2 and i and new_pairs[i - 1] == (0, "SECTION"):
+            section = value.strip()
+        if (code, value.strip()) == (0, "ENDSEC") \
+                and section == "ENTITIES":
+            insert_at = i
+            break
+    if insert_at is None:
+        added = [(0, "SECTION"), (2, "ENTITIES")] + added \
+            + [(0, "ENDSEC")]
+        insert_at = next((i for i, p in enumerate(new_pairs)
+                          if p == (0, "EOF")), len(new_pairs))
+    merged = new_pairs[:insert_at] + added + new_pairs[insert_at:]
+    return "".join(f"{code}\n{value}\n"
+                   for code, value in merged).encode("ascii", "replace")
+
+
+def fill_from_template(name, data, spec):
+    """Template-filled bytes for wanted name; raises on failure."""
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if ext == "xlsx":
+        out = fill_xlsx_template(data, spec, name)
+    elif ext == "dxf":
+        out = fill_dxf_template(data, spec)
+    else:
+        raise ValueError(f"no template fill for .{ext}")
+    ok, reason = validate_deliverable(name, out)
+    if not ok:
+        raise ValueError(f"template fill invalid: {reason}")
+    return out
+
+
+def inspect_template(name, data):
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if ext == "xlsx":
+        return inspect_xlsx_template(data)
+    if ext == "dxf":
+        return inspect_dxf_template(data)
+    return {"kind": ext}
+
+
+def discover_templates(roots, wanted, started=0):
+    """{wanted: path} best template candidate per xlsx/dxf wanted.
+
+    Templates live with inputs (exact deliverable name, or *template*
+    files); model output in output/ and fresh workdir files are NOT
+    templates. Scoring prefers exact basename + template/input dirs."""
+    import os
+    found = {}
+    targets = [w for w in wanted
+               if w.rsplit(".", 1)[-1].lower() in ("xlsx", "dxf")]
+    if not targets:
+        return found
+    skip_dirs = {".git", "node_modules", "__pycache__", ".venv",
+                 "venv", ".harness_repair"}
+    candidates = []
+    for root in roots:
+        if not root or not os.path.isdir(root):
+            continue
+        for dp, dirs, fs in os.walk(root):
+            dirs[:] = [d for d in dirs if d not in skip_dirs]
+            for f in fs:
+                if f.rsplit(".", 1)[-1].lower() not in ("xlsx", "dxf"):
+                    continue
+                p = os.path.join(dp, f)
+                low = p.lower().replace("\\", "/")
+                if "/output/" in low or low.endswith("/output"):
+                    continue
+                try:
+                    st = os.stat(p)
+                except OSError:
+                    continue
+                if st.st_size == 0 or st.st_size > 50_000_000:
+                    continue
+                candidates.append((p, st.st_mtime))
+    for want in targets:
+        stem = want.rsplit(".", 1)[0].lower()
+        ext = want.rsplit(".", 1)[-1].lower()
+        best, best_score = None, 0
+        for path, mtime in candidates:
+            name = os.path.basename(path)
+            if name.rsplit(".", 1)[-1].lower() != ext:
+                continue
+            low = path.lower().replace("\\", "/")
+            in_input = any(seg in low for seg in
+                           ("/input", "/reference", "/template",
+                            "templates/"))
+            if started and mtime > started + 120 and not in_input:
+                continue  # model-written during task, not a template
+            score = 0
+            if name.lower() == want.lower():
+                score += 10
+            if stem in name.lower():
+                score += 6
+            if "template" in low:
+                score += 5
+            if in_input:
+                score += 3
+            if score > best_score:
+                best, best_score = path, score
+        if best and best_score >= 6:
+            found[want] = best
+    return found
+
+
+def template_scan_script(deliverables, workdir=""):
+    """Container script: discover templates + sanitized structure JSON."""
+    import inspect as _inspect
+    import json as _json
+    wanted = [d.rsplit("/", 1)[-1] for d in deliverables
+              if d.rsplit(".", 1)[-1].lower() in ("xlsx", "dxf")]
+    cfg = _json.dumps({"wanted": wanted, "workdir": workdir})
+    src = "\n\n".join(_inspect.getsource(fn) for fn in (
+        _xml_escape, _col_letter, _norm_label, _parse_ref,
+        _xlsx_parts, inspect_xlsx_template, _dxf_pairs,
+        inspect_dxf_template, inspect_template, discover_templates))
+    return (
+        "python3 - <<'PY'\nimport json, os\n" + src + "\n"
+        f"CFG=json.loads({cfg!r})\n"
+        "roots=[]\n"
+        "for r in [os.getcwd(), CFG['workdir'], '/app', '/filesystem']:\n"
+        "    if r and os.path.isdir(r) and r not in roots: roots.append(r)\n"
+        "out={}\n"
+        "for name,path in discover_templates(roots,CFG['wanted']).items():\n"
+        "    try:\n"
+        "        data=open(path,'rb').read()\n"
+        "        out[name]={'path':path,'bytes':len(data),\n"
+        "                   'structure':inspect_template(name,data)}\n"
+        "    except Exception as e:\n"
+        "        out[name]={'path':path,'error':type(e).__name__}\n"
+        "print('TEMPLATES_JSON='+json.dumps(out)[:9000])\n"
+        "PY")
+
+
 def package_script(deliverables: list[str], started: float,
                    workdir: str = "") -> str:
     """Deterministic submission.zip builder run inside task container.
@@ -700,7 +1271,11 @@ def package_script(deliverables: list[str], started: float,
         _xml_escape, _col_letter, _norm_rows, make_xlsx, make_pdf,
         make_dxf, _spec_tables, _spec_lines, make_md, make_csv,
         validate_deliverable, generate_from_spec, parse_spec_text,
-        spec_richness))
+        spec_richness, _norm_label, _cell_ref, _parse_ref,
+        _xlsx_parts, inspect_xlsx_template, _xlsx_set_cell,
+        _find_label_cell, fill_xlsx_template, _dxf_pairs,
+        inspect_dxf_template, fill_dxf_template, fill_from_template,
+        inspect_template, discover_templates))
     repair = (
         # Validate every wanted file; repair invalid/missing/tiny
         # ones deterministically from _spec.json or harvested notes.
@@ -728,6 +1303,27 @@ def package_script(deliverables: list[str], started: float,
         "errors='replace').read()[:20000])\n"
         "                    except OSError: pass\n"
         "    if harvested: spec=parse_spec_text('\\n'.join(harvested))\n"
+        # Template fidelity beats generic validity: if the task
+        # shipped an xlsx/dxf template, fill it from the spec and
+        # prefer it over any generic/model file. Sanitized log:
+        # names/counts only, never template content.
+        "templates=discover_templates(roots,wanted,started)\n"
+        "for name,tpath in sorted(templates.items()):\n"
+        "    try:\n"
+        "        tdata=open(tpath,'rb').read()\n"
+        "        filled=fill_from_template(name,tdata,spec)\n"
+        "        repair_dir=os.path.join(os.getcwd(),'.harness_repair')\n"
+        "        os.makedirs(repair_dir,exist_ok=True)\n"
+        "        dst=os.path.join(repair_dir,name)\n"
+        "        open(dst,'wb').write(filled)\n"
+        "        struct=inspect_template(name,tdata)\n"
+        "        counts=(len(struct.get('sheets',[])) if name.endswith('.xlsx')\n"
+        "                else len(struct.get('layers',[])))\n"
+        "        print('TEMPLATE',name,'filled_bytes=',len(filled),\n"
+        "              'structure_count=',counts)\n"
+        "        found[name]=(dst,os.path.getmtime(dst),len(filled))\n"
+        "    except Exception as e:\n"
+        "        print('TEMPLATE_FAIL',name,type(e).__name__)\n"
         "tiny={'.xlsx':1200,'.pdf':700,'.dxf':250,'.md':80,'.csv':40}\n"
         "generated=None\n"
         "for name in wanted:\n"
@@ -911,7 +1507,7 @@ class ModelClient:
         if self.stream:
             payload["stream"] = True
         self._shrink(payload, int(os.environ.get(
-            "HARNESS_MAX_CONTEXT_CHARS", "70000")))
+            "HARNESS_MAX_CONTEXT_CHARS", "45000")))
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice
@@ -1128,7 +1724,12 @@ TOOLS_ALL = [
           "formats. spec: {title, summary, key_results:[{name,value,unit,"
           "source}], sections:[{heading,body}], calculations:[str], "
           "tables:[{file,sheet,columns,rows}], drawing:{lines:"
-          "[[x1,y1,x2,y2,label]],texts:[[x,y,text]]}, assumptions:[str]}. "
+          "[[x1,y1,x2,y2,label,layer]],texts:[[x,y,text,layer]],"
+          "replace_texts:{old:new}}, template_cells:[{file,sheet,"
+          "cell|label,value,dx,dy}], assumptions:[str]}. If a "
+          "TEMPLATE STRUCTURE map is given, table sheet/columns MUST "
+          "match template sheet/header names exactly and values map "
+          "into template cells/labels; code fills the template. "
           "Numbers must come from calc/scripts. Call once numbers are "
           "known, then refine by calling again with an updated spec.",
           {"spec": {"type": "object"}}, ["spec"]),
@@ -1141,7 +1742,7 @@ TOOLS_ALL = [
 TOOLS_READONLY = [t for t in TOOLS_ALL
                   if t["function"]["name"] in ("bash", "read_file", "calc", "mcp_list")]
 
-CAPS = {"bash": 12_000, "read_file": 16_000, "mcp_call": 12_000}
+CAPS = {"bash": 6_000, "read_file": 8_000, "mcp_call": 6_000}
 
 
 def _cap(text: str, limit: int) -> str:
@@ -1159,6 +1760,8 @@ class TaskContext:
     limits: dict = field(default_factory=dict)
     mcp_servers: list = field(default_factory=list)
     deliverables: list = field(default_factory=list)
+    templates: dict = field(default_factory=dict)
+    template_structure: str = ""
     started: float = field(default_factory=time.time)
 
     @property
@@ -1284,10 +1887,24 @@ class Harness:
                               _spec_tables(spec) if tb.get("file")]
                 generated = generate_from_spec(spec, wanted)
                 report = {}
+                for fname in list(generated):
+                    tpath = (ctx.templates or {}).get(fname)
+                    if not tpath:
+                        continue
+                    try:
+                        r = await self.t.read_file(tpath)
+                        tdata = base64.b64decode(
+                            r.get("content_b64", ""))
+                        generated[fname] = fill_from_template(
+                            fname, tdata, spec)
+                        report.setdefault(fname, {})["template"] = True
+                    except Exception:  # noqa: BLE001 - generic fallback
+                        report.setdefault(fname, {})["template"] = False
                 for fname, data in generated.items():
                     ok, reason = validate_deliverable(fname, data)
                     r = await self.t.write_file(f"output/{fname}", data)
-                    report[fname] = {"bytes": len(data), "valid": ok,
+                    report[fname] = {**report.get(fname, {}),
+                                     "bytes": len(data), "valid": ok,
                                      "reason": reason,
                                      "wrote": bool(r.get("ok"))}
                 await self.t.write_file(
@@ -1476,11 +2093,11 @@ class Harness:
         # (~40k tok) still overflowed it: 502 after 10 calls, run 51021826304.
         # 70k chars (~18k tok) + output/tools headroom fits 32k ctx.
         if max_chars is None:
-            max_chars = int(os.environ.get("HARNESS_MAX_CONTEXT_CHARS", "70000"))
+            max_chars = int(os.environ.get("HARNESS_MAX_CONTEXT_CHARS", "45000"))
         """Drop oldest tool results first; keep system+user+recent turns."""
         total = sum(len(str(m.get("content") or "")) for m in messages)
         i = 2
-        while total > max_chars and i < len(messages) - 12:
+        while total > max_chars and i < len(messages) - 8:
             if messages[i]["role"] == "tool" and len(str(messages[i]["content"])) > 400:
                 total -= len(str(messages[i]["content"])) - 120
                 messages[i] = {**messages[i],
@@ -1508,6 +2125,36 @@ class Harness:
         ctx.deliverables = deliverables
         await self.t.notify({"type": "log", "text":
                              f"harness start; deliverable candidates: {deliverables}"})
+        # Template scan (structure only): shipped xlsx/dxf templates
+        # must be filled, not replaced by generic files. Map goes to
+        # planner/worker prompts; log carries counts only.
+        if any(d.rsplit(".", 1)[-1].lower() in ("xlsx", "dxf")
+               for d in deliverables):
+            try:
+                r = await self.t.exec(
+                    template_scan_script(deliverables, ctx.workdir), 120)
+                for line in str(r.get("output", "")).splitlines():
+                    if line.startswith("TEMPLATES_JSON="):
+                        found_t = json.loads(line.split("=", 1)[1])
+                        ctx.templates = {
+                            k: v["path"] for k, v in found_t.items()
+                            if v.get("path") and "structure" in v}
+                        ctx.template_structure = json.dumps(
+                            {k: v.get("structure")
+                             for k, v in found_t.items()})[:5000]
+                        break
+                await self.t.notify({"type": "log", "text":
+                    f"templates found: {sorted(ctx.templates)}"})
+            except Exception:  # noqa: BLE001 - generic path still works
+                ctx.templates, ctx.template_structure = {}, ""
+        template_hint = ""
+        if ctx.template_structure:
+            template_hint = (
+                "\nTEMPLATE STRUCTURE (fill these templates; table "
+                "sheet/columns must match sheet/header names exactly; "
+                "use template_cells for label/cell values; drawing "
+                "layers/replace_texts for dxf): "
+                + ctx.template_structure + "\n")
         summary = ""
         try:
             plan = await self.agent(
@@ -1516,7 +2163,8 @@ class Harness:
                 "a structured plan: deliverables table (exact path/format/units), "
                 "input files map with key values + sources, method per deliverable, "
                 "hard constraints, verification checks. Do not produce deliverables.",
-                f"Task:\n{ctx.instruction}\nWorkdir: {ctx.workdir}\n{hint}",
+                f"Task:\n{ctx.instruction}\nWorkdir: {ctx.workdir}\n{hint}"
+                f"{template_hint}",
                 TOOLS_READONLY, ctx,
                 wrap_up_at=time.time() + total * 0.08, min_tool_calls=self.min_tool_calls["planner"])
             summary = await self.agent(
@@ -1526,6 +2174,7 @@ class Harness:
                 "verify each file after writing.",
                 f"Task:\n{ctx.instruction}\nWorkdir: {ctx.workdir}\n{hint}\n"
                 f"DELIVERABLES (canonical): {deliverables}\n"
+                f"{template_hint}"
                 "SCHEDULE (hard): inventory + compute for at most 8 "
                 "tool calls, then call emit_deliverables with a rich "
                 "structured spec (key_results>=5 with units/sources, "

@@ -343,3 +343,40 @@ Fallback 27 Dec unchanged.
   generated files likely fail. Next lever: template-aware generation
   (fill template sheets/headers, preserve DXF structure) and lower
   budget/quota burn, not more packaging/emit forcing.
+
+## Template-aware deliverable generation (2026-12-23, no eval run)
+- Diagnosis from run 51256380686 (score 0, zip 7238B, late 429):
+  emit mechanics solved; generic generated files likely fail shipped
+  template sheet/header/layer structure. Quota exhausted that day,
+  so NO eval run with this change; next run on fresh quota.
+- Discovery: discover_templates() searches workdir/input/reference/
+  template dirs for xlsx/dxf matching wanted deliverables (exact
+  basename/stem/template scoring); output/ and fresh model-written
+  files are never templates. Pre-solve container scan returns
+  STRUCTURE ONLY (sheet names, capped headers/labels, dims, formula
+  counts; DXF layers/entity counts/capped TEXT labels) injected into
+  planner/worker prompts; logs carry counts only.
+- XLSX fill: tables matched to sheets by name, columns mapped to
+  template headers by name (order-independent), rows written under
+  header row; template_cells [{file,sheet,cell|label,value,dx,dy}]
+  exact/adjacent-to-label writes; key_results beside matching labels
+  as fallback. All other workbook parts preserved byte-for-byte
+  (styles/merges/custom parts), sheetData+dimension swapped in
+  original XML, calcChain dropped, fullCalcOnLoad set.
+- DXF fill: template preserved verbatim, drawing.replace_texts swaps
+  placeholder TEXT, spec lines/texts appended inside ENTITIES with
+  per-entity layer (lines [x1,y1,x2,y2,label,layer], texts
+  [x,y,text,layer]).
+- Both emit_deliverables (reads template via transport) and
+  packaging (embedded source, TEMPLATE/TEMPLATE_FAIL sanitized log)
+  prefer template-filled files; any failure falls back to generic
+  generated files, then validate/repair as before.
+- Token burn cuts: tool output caps bash/read/mcp 12k/16k/12k ->
+  6k/8k/6k chars, context cap default 70k -> 45k chars (workflow
+  36k), workflow max_tokens 4096 -> 3072, call_budget default
+  80 -> 40 (judge+retries share free quota; run 51256380686 hit 429).
+- Tests ALL PASS incl. synthetic templates: xlsx header-name mapping
+  + label/direct cells + custom-part preservation + calcChain drop,
+  dxf layer/text preservation + placeholder swap, discovery excludes
+  output/, packaging TEMPLATE fill end-to-end, emit template +
+  missing-template generic fallback. Not live-verified (quota).

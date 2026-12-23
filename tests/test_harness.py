@@ -410,6 +410,175 @@ def test_early_emit_forced():
             assert f"output/{name}" in ev.files
     asyncio.run(run())
 
+
+def _synthetic_template_xlsx():
+    """Template workbook: 2 sheets, headers row2, label cells, custom
+    part + formula that must survive filling."""
+    import io
+    import zipfile
+    base = generate_from_spec({}, [])  # noqa: F841 (import sanity)
+    from harness import make_xlsx
+    data = make_xlsx({
+        "Schedule": [["LATERAL SCHEDULE", ""],
+                     ["Line", "Shear kN", "Unit"],
+                     ["", "", ""]],
+        "Cover": [["Project", "TBD"], ["Total shear", ""],
+                  ["Check", "=1+1"]],
+    })
+    # Add a custom part + calcChain to prove preservation/removal.
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        parts = {n: z.read(n) for n in z.namelist()}
+    parts["docProps/custom.xml"] = b"<custom>keep-me</custom>"
+    parts["xl/calcChain.xml"] = b"<calcChain/>"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for n, b in parts.items():
+            z.writestr(n, b)
+    return buf.getvalue()
+
+
+def test_template_xlsx_fill_preserves_structure():
+    import io
+    import zipfile
+    from harness import (fill_from_template, inspect_template,
+                         _xlsx_parts)
+    template = _synthetic_template_xlsx()
+    struct = inspect_template("lateral_schedule.xlsx", template)
+    assert struct["sheets"][0]["sheet"] == "Schedule"
+    assert struct["sheets"][0]["headers"] == ["Line", "Shear kN",
+                                               "Unit"], struct
+    spec = {
+        "tables": [{"file": "lateral_schedule.xlsx",
+                    "sheet": "Schedule",
+                    "columns": ["Shear kN", "Line", "Unit"],
+                    "rows": [[120.5, "A", "kN"], [98, "B", "kN"]]}],
+        "template_cells": [
+            {"file": "lateral_schedule.xlsx", "sheet": "Cover",
+             "label": "Total shear", "value": 218.5},
+            {"sheet": "Cover", "cell": "B1", "value": "Wind job"}],
+    }
+    out = fill_from_template("lateral_schedule.xlsx", template, spec)
+    ok, reason = validate_deliverable("lateral_schedule.xlsx", out)
+    assert ok, reason
+    with zipfile.ZipFile(io.BytesIO(out)) as z:
+        assert z.read("docProps/custom.xml") == b"<custom>keep-me</custom>"
+        assert "xl/calcChain.xml" not in z.namelist()
+        assert b"fullCalcOnLoad" in z.read("xl/workbook.xml")
+    _parts, sheets = _xlsx_parts(out)
+    sched = {s["name"]: s["cells"] for s in sheets}["Schedule"]
+    # Header row intact, values mapped BY HEADER NAME (spec column
+    # order differed): A3=Line label, B3 numeric shear.
+    assert sched[(0, 1)]["value"] == "Line"
+    assert sched[(0, 2)]["value"] == "A"
+    assert sched[(1, 2)]["value"] == 120.5
+    assert sched[(1, 3)]["value"] == 98.0
+    cover = {s["name"]: s["cells"] for s in sheets}["Cover"]
+    assert cover[(1, 0)]["value"] == "Wind job"      # direct cell
+    assert cover[(1, 1)]["value"] == 218.5           # beside label
+
+
+def test_template_dxf_fill_preserves_structure():
+    from harness import fill_from_template, inspect_template
+    template = (
+        "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDSEC\n"
+        "0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\nWALL\n"
+        "70\n0\n62\n7\n6\nContinuous\n0\nENDTAB\n0\nENDSEC\n"
+        "0\nSECTION\n2\nENTITIES\n"
+        "0\nLINE\n8\nWALL\n10\n0.0\n20\n0.0\n30\n0.0\n"
+        "11\n10.0\n21\n0.0\n31\n0.0\n"
+        "0\nTEXT\n8\nLABELS\n10\n1.0\n20\n1.0\n30\n0.0\n40\n0.3\n"
+        "1\nTITLE TBD\n"
+        "0\nENDSEC\n0\nEOF\n").encode()
+    struct = inspect_template("diaphragm_plan.dxf", template)
+    assert "WALL" in struct["layers"], struct
+    assert struct["entity_counts"].get("LINE") == 1
+    assert "TITLE TBD" in struct["texts"]
+    spec = {"drawing": {
+        "lines": [[0, 6, 10, 6, "GRID A", "GRID"]],
+        "texts": [[2, 7, "DIAPHRAGM PLAN", "LABELS"]],
+        "replace_texts": {"TITLE TBD": "WIND DIAPHRAGM"}}}
+    out = fill_from_template("diaphragm_plan.dxf", template, spec)
+    text = out.decode()
+    ok, reason = validate_deliverable("diaphragm_plan.dxf", out)
+    assert ok, reason
+    assert "WALL" in text and "TITLE TBD" not in text
+    assert "WIND DIAPHRAGM" in text and "GRID" in text
+    assert "DIAPHRAGM PLAN" in text
+    # Original WALL line preserved verbatim, new entities inside
+    # ENTITIES (before its ENDSEC), EOF last.
+    assert text.index("GRID") < text.rindex("ENDSEC")
+    assert text.strip().endswith("EOF")
+
+
+def test_discover_and_package_template():
+    import subprocess
+    import tempfile
+    import time
+    import zipfile
+    from harness import discover_templates
+    with tempfile.TemporaryDirectory() as td:
+        os.makedirs(os.path.join(td, "input"))
+        os.makedirs(os.path.join(td, "output"))
+        with open(os.path.join(td, "input",
+                               "lateral_schedule.xlsx"), "wb") as f:
+            f.write(_synthetic_template_xlsx())
+        # Model generic output must NOT be picked as template.
+        with open(os.path.join(td, "output",
+                               "lateral_schedule.xlsx"), "wb") as f:
+            f.write(b"generic")
+        found = discover_templates([td], WANTED5, started=time.time())
+        assert found["lateral_schedule.xlsx"].endswith(
+            os.path.join("input", "lateral_schedule.xlsx")), found
+        with open(os.path.join(td, "output", "_spec.json"), "w") as f:
+            json.dump(RICH_SPEC, f)
+        dels = ["output/submission.zip"] + WANTED5
+        script = package_script(dels, time.time() - 60, td)
+        r = subprocess.run(["bash", "-c", script], cwd=td,
+                           capture_output=True, text=True)
+        assert "TEMPLATE lateral_schedule.xlsx" in r.stdout, \
+            r.stdout + r.stderr
+        assert "PACKAGED" in r.stdout and "missing= []" in r.stdout
+        with zipfile.ZipFile(os.path.join(
+                td, "output", "submission.zip")) as z:
+            data = z.read("lateral_schedule.xlsx")
+        from harness import _xlsx_parts
+        _parts, sheets = _xlsx_parts(data)
+        names = [s["name"] for s in sheets]
+        assert "Cover" in names and "Schedule" in names, names
+        sched = {s["name"]: s["cells"] for s in sheets}["Schedule"]
+        assert sched[(0, 1)]["value"] == "Line"  # template header
+
+
+def test_emit_uses_template_and_fallback():
+    async def run():
+        ev = FakeEvaluator()
+        ev.files["input/lateral_schedule.xlsx"] = \
+            _synthetic_template_xlsx()
+        transport = Transport(ev.send, ev.recv)
+        await transport.start()
+        harness = Harness(transport, scripted_model())
+        ctx = TaskContext(instruction="wind task",
+                          limits={"agent_timeout_sec": 3600})
+        ctx.deliverables = ["output/submission.zip"] + WANTED5
+        ctx.templates = {
+            "lateral_schedule.xlsx": "input/lateral_schedule.xlsx",
+            "diaphragm_plan.dxf": "input/missing_template.dxf"}
+        result = json.loads(await harness.run_tool(
+            "emit_deliverables", {"spec": RICH_SPEC}, ctx))
+        assert result["emitted"]["lateral_schedule.xlsx"]["template"] \
+            is True, result
+        # Missing template -> generic fallback still valid.
+        assert result["emitted"]["diaphragm_plan.dxf"]["template"] \
+            is False, result
+        for name in WANTED5:
+            ok, reason = validate_deliverable(
+                name, ev.files[f"output/{name}"])
+            assert ok, (name, reason)
+        from harness import _xlsx_parts
+        _p, sheets = _xlsx_parts(ev.files["output/lateral_schedule.xlsx"])
+        assert "Cover" in [s["name"] for s in sheets]
+    asyncio.run(run())
+
 if __name__ == "__main__":
     test_calc(); test_extract_deliverables(); test_full_solve_protocol()
     test_model_retry_strips_params_on_400()
@@ -420,4 +589,8 @@ if __name__ == "__main__":
     test_emit_deliverables_tool()
     test_spec_richness_and_budgets()
     test_early_emit_forced()
+    test_template_xlsx_fill_preserves_structure()
+    test_template_dxf_fill_preserves_structure()
+    test_discover_and_package_template()
+    test_emit_uses_template_and_fallback()
     print("ALL TESTS PASS")

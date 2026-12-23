@@ -333,3 +333,12 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   traj tool_calls=56, late HTTP 429 quota (judge shares free quota).
   Emit/budget mechanics solved; content/template fidelity is the
   remaining blocker. No batch.
+- 2026-12-23 template-aware generation implemented (no eval run,
+  quota 429 exhausted): template discovery + structure-only scan
+  into prompts, xlsx fill by sheet/header-name + template_cells
+  label/cell mapping preserving workbook parts, dxf fill preserving
+  entities/layers with replace_texts + layered spec entities,
+  emit+packaging prefer template-filled with generic fallback.
+  Token cuts: tool caps halved, context 36k workflow, max_tokens
+  3072, call_budget default 40. Synthetic-template tests pass;
+  live verification pending fresh quota.

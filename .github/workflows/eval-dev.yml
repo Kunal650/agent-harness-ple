@@ -40,7 +40,7 @@ on:
       call_budget:
         description: "Max harness model attempts per task (flash-lite free ~500/day, max 80)"
         required: false
-        default: "80"
+        default: "40"
 permissions:
   contents: read
 env:
@@ -142,8 +142,8 @@ jobs:
                      # Non-streaming: Gemini 3 thought_signature must be
                      # echoed on functionCall parts; SSE assembly can drop it.
                      '  HARNESS_STREAM: "0"\n'
-                     '  HARNESS_MAX_TOKENS: "4096"\n'
-                     '  HARNESS_MAX_CONTEXT_CHARS: "45000"\n')
+                     '  HARNESS_MAX_TOKENS: "3072"\n'
+                     '  HARNESS_MAX_CONTEXT_CHARS: "36000"\n')
               t = re.sub(r"^model_api:.*$",
                          f"model_api: openai-compatible/{model}", t, flags=re.M)
               t = t.replace(f"model_api: openai-compatible/{model}\n",
