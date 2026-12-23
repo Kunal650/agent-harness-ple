@@ -227,7 +227,9 @@ jobs:
           for f in sorted(out.rglob("dost-engineering-harness.txt")):
               for line in f.read_text(errors="ignore").splitlines():
                   if any(k in line.lower() for k in
-                         ("error", "exception", "failed", "timeout", "harness")):
+                         ("error", "exception", "failed", "timeout", "harness",
+                          "packaging", "packaged", "completeness",
+                          "spec_richness", "valid", "repair")):
                       print("agentlog:", line[:300])
           # Trajectory structure counts only (roles/tool names, no content).
           for f in sorted(out.rglob("trajectory.json")):
@@ -237,7 +239,8 @@ jobs:
                   print(f"traj {f.parent.parent.name} bytes={len(s)} "
                         f"tool_calls={s.count('tool_calls')} "
                         f"bash={s.count(chr(34)+'bash'+chr(34))} "
-                        f"write_file={s.count('write_file')}")
+                        f"write_file={s.count('write_file')} "
+                        f"emit={s.count('emit_deliverables')}")
               except Exception as e:
                   print("traj parse error", type(e).__name__)
           for kw in ("error", "traceback", "timeout", "cancel", "pass",

@@ -319,3 +319,27 @@ Fallback 27 Dec unchanged.
 - Diagnostics: phase_calls planner4/worker30/verifier3/fix3, model_calls=40 (budget exhausted), in_tok=468810, out_tok=5250, elapsed_s=176, task seconds=180, status ok, score STILL 0.0.
 - Packaging: REPAIR lateral_schedule.xlsx missing -> VALID lateral_schedule.xlsx xlsx ok (generator/repair path live-verified for that file). submission.zip staged at grader candidate path but only 5643B (vs 19643B all-5-files zip in run 51073311817), so deliverable set/content was incomplete/thin; no batch run (score=0 gate).
 - Next lever: force emit_deliverables earlier / reserve budget for emit+verify (worker burned 30 calls exploring), ensure all 5 deliverables generated from spec before budget end, richer numeric content. Do not burn more quota same-day without a code change.
+
+## Early-emit gate run 51256380686 (2026-12-23)
+- Fix f6f047a: force emit_deliverables only-tool by worker tool-call 8
+  (old force_write excluded emit from offered tools), second richer
+  emit forced +12 tool calls / low budget, thin spec re-emit +6,
+  worker cannot finish before 2 emits on zip/binary tasks, budgets
+  reserve planner3/verifier4/fix8 at cap60 (worker43), spec_richness
+  minimums (key_results>=5, sections>=3, calculations>=5,
+  assumptions>=3, >=5-row >=3-col table per spreadsheet, drawing
+  lines>=6/texts>=3 for dxf), packaging COMPLETENESS gate +
+  zip_bytes + SPEC_RICHNESS log. Tests pass incl. forced-emit mock.
+- Run 51256380686 wind budget60 flash-lite original key: health/probe
+  200, job success 27m46s, task seconds=1428, status ok, score STILL
+  0.0. submission.zip grader-visible 7238B (up from 5643B), _spec.json
+  emitted early (~minute 5), packaging VALID lateral_schedule.xlsx.
+  Trajectory tool_calls=56. Late phase hit HTTP 429 quota exceeded
+  (judge+retries share free quota; tokens input 8.84M/cache 6.23M/
+  output 304k reported). No batch (score=0 gate).
+- Diagnosis: early emit + completeness mechanics work; remaining
+  blocker is deliverable CONTENT fidelity — task ships templates
+  (xlsx/dxf) whose exact sheet/column/layer structure generic
+  generated files likely fail. Next lever: template-aware generation
+  (fill template sheets/headers, preserve DXF structure) and lower
+  budget/quota burn, not more packaging/emit forcing.
