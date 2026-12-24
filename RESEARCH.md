@@ -369,3 +369,10 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   run flash-lite budget40 on fresh quota; check CORRECTNESS log
   (verified/corrected/conflicts) + score; stronger model only if
   correctness passes and score still 0.
+- 2026-12-24 correctness-gate run 51518655115 (wind budget40
+  flash-lite original key): score 0.0, model_calls=38, emit=0,
+  CORRECTNESS ok=True verified=0 conflicts=0 (vacuous, no spec),
+  TEMPLATE_FAIL both xlsx, COMPLETENESS FAIL tiny pdf, zip 9966B
+  regression from 26128B PASS run. No batch. Next: stronger model
+  gemini-3.8-flash budget<=18 quota-aware, or hard-block direct
+  deliverable writes forcing emit.

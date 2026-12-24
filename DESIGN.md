@@ -464,3 +464,26 @@ Fallback 27 Dec unchanged.
   depth/model strength is next: one stronger-model run
   (gemini-3.8-flash, budget <=18, quota-aware) rather than more
   mechanics. Batch only if score >0.
+
+## Correctness-gate run 51518655115 (2026-12-24)
+- Wind budget40 flash-lite original key only: job success 8m36s,
+  health/probe HTTP 200, phase_calls planner3/worker17/verifier4/
+  fix6, model_calls=38 budget exhausted, in_tok=251595
+  out_tok=2711, traj tool_calls=57 write_file=12 emit=0. Score 0.0.
+- CORRECTNESS ok=True but verified=0 corrected=0 unverified=0
+  conflicts=0: vacuous pass — model never called emit_deliverables,
+  so no key_results existed to verify. Correctness gate NOT
+  meaningfully exercised.
+- Regression vs 51516613922: TEMPLATE_FAIL both xlsx ValueError ->
+  generic thin files (1648B/1650B), calculations.pdf tiny586,
+  design_basis.md 271B, COMPLETENESS FAIL, zip 9966B (was 26128B
+  COMPLETENESS PASS). DXF template preserved 36647B VALID.
+- No batch (score=0 gate). Root cause: flash-lite ignored forced
+  emit path this run / wrote thin files directly; correctness
+  machinery cannot verify content that is never emitted.
+- Stronger-model plan: ONE wind run gemini-3.8-flash budget<=18
+  (free ~20/day, quota-aware, original key) to test whether a
+  stronger model emits a rich spec + passes correctness with
+  verified>=5; alternatively hard-block write_file for deliverable
+  filenames so emit is the only path. Do not repeat flash-lite
+  budget40 unchanged.
