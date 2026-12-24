@@ -380,3 +380,25 @@ Fallback 27 Dec unchanged.
   dxf layer/text preservation + placeholder swap, discovery excludes
   output/, packaging TEMPLATE fill end-to-end, emit template +
   missing-template generic fallback. Not live-verified (quota).
+
+## Template-aware live run 51514254370 (2026-12-24)
+- Fresh-quota run on original first-account GEMINI_API_KEY secret only
+  (other-account key NOT used): wind-diaphragm-shear trials=1,
+  gemini-3.5-flash-lite, call_budget=40. Job success 9m28s,
+  health models+chat probe HTTP 200, no 429.
+- Diagnostics: phase_calls planner3/worker25/verifier4/fix6,
+  model_calls=40 (budget exhausted), in_tok=370374, out_tok=17962,
+  traj tool_calls=71, emit=1. Score STILL 0.0 status ok.
+- Template path live-verified partially: templates found for all 3
+  templated deliverables (2 xlsx + 1 dxf). TEMPLATE fill succeeded
+  for constraint_register.xlsx (filled_bytes=5139, VALID xlsx);
+  lateral_schedule.xlsx VALID 10091B; calculations.pdf VALID 5588B;
+  design_basis.md VALID 3417B.
+- Failure: TEMPLATE_FAIL diaphragm_plan.dxf ValueError -> generic
+  repair dxf only 193B, COMPLETENESS FAIL (diaphragm_plan.dxf:tiny193).
+  submission.zip grader-visible 17651B (up from 7238B), all 5 files,
+  missing=[], bad=None — zip completeness solved, dxf content not.
+- No batch run (score=0 gate). Next lever: fix DXF template-fill
+  ValueError (preserve 36KB template entities; generic tiny dxf likely
+  fails drawing checks), then one fresh-quota wind run budget<=40.
+  Do not burn more quota same-day without that code change + tests.

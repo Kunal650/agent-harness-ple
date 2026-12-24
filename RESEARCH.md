@@ -342,3 +342,14 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   Token cuts: tool caps halved, context 36k workflow, max_tokens
   3072, call_budget default 40. Synthetic-template tests pass;
   live verification pending fresh quota.
+- 2026-12-24 template-aware run 51514254370 (fresh quota, original
+  first-account key only, wind budget40 flash-lite): job success
+  9m28s, health/probe 200, no 429, model_calls=40 budget exhausted
+  (planner3/worker25/verifier4/fix6), in_tok=370374 out_tok=17962,
+  score 0.0. Templates found 3/3; TEMPLATE fill constraint_register
+  .xlsx OK (5139B VALID), lateral_schedule VALID 10091B, pdf/md
+  VALID; TEMPLATE_FAIL diaphragm_plan.dxf ValueError -> repaired dxf
+  tiny 193B, COMPLETENESS FAIL on dxf only. Zip grader-visible
+  17651B all 5 files missing=[] (vs 7238B pre-template). Zip
+  completeness solved; DXF template-fill bug is next lever. No batch
+  (score=0 gate).
