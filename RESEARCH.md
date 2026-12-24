@@ -388,3 +388,9 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   write_file=0 emit=0, HTTP 503 high-demand killed model after
   planner. Hard-block held, template preserve COMPLETENESS PASS,
   correctness vacuous. No batch. Retry fresh quota/lower demand.
+- 2026-12-24 packaging whitelist fix 74796a5 + run 51526309887
+  (wind budget40 flash-lite original key): score 0.0, job 8m31s,
+  emit_calls=2 blocked_writes=0, model_calls=34. Zip exactly 5
+  deliverables missing=[] zip_bytes=19875 (whitelist live-verified
+  vs 2.69MB sweep in 51520878698). CORRECTNESS verified=0,
+  COMPLETENESS FAIL tiny calculations.pdf586 only. No batch.

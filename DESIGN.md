@@ -531,3 +531,27 @@ Fallback 27 Dec unchanged.
 - No batch (score=0 gate, quota care: 503 retries burn attempts).
   Next: retry stronger flash on fresh quota / lower demand, or
   flash-lite budget40 with hard-block (emit now unavoidable).
+
+## Packaging zip whitelist + flash-lite run 51526309887 (2026-12-24)
+- Fix 74796a5: packaging fallback extension sweep could leak extra
+  files into submission.zip (run 51520878698 zip 2.69MB). Found set
+  is now pruned to exact wanted deliverables before staging
+  (EXTRA_DROPPED count logged, names not logged); staging iterates
+  wanted only; _spec.json excluded (grader exact internal names).
+  New test_package_zip_whitelist_no_sweep; ALL TESTS PASS.
+- Run 51526309887 wind budget40 gemini-3.5-flash-lite original
+  first-account key only (secret timestamp unchanged): job success
+  8m31s, health/probe HTTP 200, phase_calls planner3/worker15/
+  verifier4/fix6, model_calls=34, in_tok=235931 out_tok=15854,
+  emit_calls=2 blocked_writes=0, traj tool_calls=45 write_file=12.
+  Score STILL 0.0.
+- Whitelist live-verified: PACKAGED exactly the 5 deliverables,
+  missing=[], zip_bytes=19875 (was 2.69MB oversized sweep).
+- CORRECTNESS ok=True verified=0 (emitted spec carried no
+  verifiable key_results); COMPLETENESS FAIL only
+  calculations.pdf tiny586 (repair-generated PDF below own 700B
+  tiny threshold; design_basis.md 271B). Content depth remains
+  blocker, not packaging.
+- No batch (score=0 gate). Next: richer spec enforcement
+  (key_results with expressions, pdf/md minimum content) or
+  stronger flash retry on fresh quota/lower demand.
