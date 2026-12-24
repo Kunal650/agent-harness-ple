@@ -510,6 +510,48 @@ def test_template_dxf_fill_preserves_structure():
     assert text.strip().endswith("EOF")
 
 
+def test_template_dxf_edge_cases():
+    from harness import fill_from_template
+    template = (
+        "0\r\nSECTION\r\n2\r\nENTITIES\r\n\r\n"
+        "0\r\nLINE\r\n8\r\nWALL\r\n10\r\n0.0\r\n20\r\n0.0\r\n"
+        "30\r\n0.0\r\n11\r\n10.0\r\n21\r\n0.0\r\n31\r\n0.0\r\n"
+        "0\r\nTEXT\r\n8\r\nLABELS\r\n10\r\n1.0\r\n20\r\n1.0\r\n"
+        "30\r\n0.0\r\n40\r\n0.3\r\n1\r\nTITLE TBD\r\n"
+        "0\r\nENDSEC\r\n0\r\nEOF\r\n").encode()
+    # Empty drawing (run 51514254370): template preserved + notes,
+    # never raises into a tiny generic DXF.
+    out = fill_from_template("diaphragm_plan.dxf", template, {
+        "title": "Wind diaphragm",
+        "key_results": [{"name": "Shear", "value": 120.5,
+                         "unit": "kN"}],
+        "drawing": {"lines": [], "texts": []}})
+    text = out.decode()
+    assert validate_deliverable("diaphragm_plan.dxf", out)[0]
+    assert "WALL" in text and "TITLE TBD" in text
+    assert "Wind diaphragm" in text and "Shear: 120.5 kN" in text
+    assert len(out) > len(template) - 20
+    # No spec at all: verbatim template.
+    assert fill_from_template("diaphragm_plan.dxf", template,
+                              {}) == template
+    # Dict-form lines/texts + numeric strings + list replace pairs.
+    out = fill_from_template("diaphragm_plan.dxf", template, {
+        "drawing": {
+            "lines": [{"x1": "0", "y1": "6", "x2": "10", "y2": "6",
+                       "label": "GRID A", "layer": "GRID"}],
+            "texts": [{"x": 2, "y": 7, "text": "PLAN",
+                       "layer": "LABELS"}],
+            "replace_texts": [["TITLE TBD", "WIND PLAN"]]}})
+    text = out.decode()
+    assert "GRID A" in text and "WIND PLAN" in text
+    assert "TITLE TBD" not in text
+    # Garbage drawing items are skipped, template still preserved.
+    out = fill_from_template("diaphragm_plan.dxf", template, {
+        "drawing": {"lines": ["junk", [1, 2], None],
+                    "texts": [42, ["a", "b", "c"]]}})
+    assert b"WALL" in out
+
+
 def test_discover_and_package_template():
     import subprocess
     import tempfile
@@ -591,6 +633,7 @@ if __name__ == "__main__":
     test_early_emit_forced()
     test_template_xlsx_fill_preserves_structure()
     test_template_dxf_fill_preserves_structure()
+    test_template_dxf_edge_cases()
     test_discover_and_package_template()
     test_emit_uses_template_and_fallback()
     print("ALL TESTS PASS")

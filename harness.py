@@ -486,7 +486,8 @@ def validate_deliverable(name, data):
                 return False, "pdf no page text"
             return True, "pdf ok"
         if ext == "dxf":
-            text = data.decode("ascii", "strict")
+            text = data.decode("utf-8", "strict") \
+                .replace("\r\n", "\n").replace("\r", "\n")
             if "ENTITIES" not in text or "EOF" not in text:
                 return False, "dxf missing ENTITIES/EOF"
             if "\nLINE\n" not in text and "\nTEXT\n" not in text:
@@ -1008,15 +1009,28 @@ def fill_xlsx_template(data, spec, filename=""):
 
 
 def _dxf_pairs(data):
-    text = data.decode("ascii", "replace")
-    lines = text.splitlines()
+    """Robust group-code/value pairing with resync: blank lines,
+    CRLF, stray lines or a truncated tail must not shift every
+    later pair (the old fixed step-2 walk misaligned permanently
+    after one blank line, breaking SECTION/entity tracking)."""
+    text = data.decode("utf-8", "replace")
+    lines = [ln.rstrip("\r") for ln in text.splitlines()]
     pairs = []
-    for i in range(0, len(lines) - 1, 2):
-        try:
-            code = int(lines[i].strip())
-        except ValueError:
+    i = 0
+    while i < len(lines):
+        token = lines[i].strip()
+        if not token:
+            i += 1
             continue
-        pairs.append((code, lines[i + 1].rstrip("\r")))
+        try:
+            code = int(token)
+        except ValueError:
+            i += 1  # stray line: resync on next code line
+            continue
+        if i + 1 >= len(lines):
+            break
+        pairs.append((code, lines[i + 1]))
+        i += 2
     return pairs
 
 
@@ -1047,16 +1061,86 @@ def inspect_dxf_template(data):
             "texts": texts}
 
 
+def _dxf_num(value, default=None):
+    try:
+        return float(str(value).strip().replace(",", ""))
+    except (TypeError, ValueError, AttributeError):
+        return default
+
+
+def _spec_drawing(spec):
+    """Tolerant drawing extraction: models emit drawing as dict,
+    list, or top-level lines/texts; items as lists, dicts, or
+    numeric strings. Normalise to (lines, texts, replace)."""
+    spec = spec if isinstance(spec, dict) else {}
+    drawing = spec.get("drawing")
+    if isinstance(drawing, list):
+        drawing = {"lines": drawing}
+    if not isinstance(drawing, dict):
+        drawing = {}
+    raw_lines = drawing.get("lines") or spec.get("lines") or []
+    raw_texts = drawing.get("texts") or spec.get("texts") or []
+    lines = []
+    for ln in raw_lines if isinstance(raw_lines, list) else []:
+        if isinstance(ln, dict):
+            vals = [_dxf_num(ln.get(k)) for k in
+                    ("x1", "y1", "x2", "y2")]
+            label = ln.get("label") or ln.get("text") or ""
+            layer = ln.get("layer") or "PLAN"
+        elif isinstance(ln, (list, tuple)):
+            vals = [_dxf_num(v) for v in ln[:4]]
+            label = ln[4] if len(ln) > 4 else ""
+            layer = ln[5] if len(ln) > 5 and ln[5] else "PLAN"
+        else:
+            continue
+        if len(vals) == 4 and all(v is not None for v in vals):
+            lines.append(vals + [str(label or ""), str(layer)[:40]])
+    texts = []
+    for tx in raw_texts if isinstance(raw_texts, list) else []:
+        if isinstance(tx, dict):
+            x, y = _dxf_num(tx.get("x")), _dxf_num(tx.get("y"))
+            size = _dxf_num(tx.get("size"), 0.25)
+            text = tx.get("text") or tx.get("label") or ""
+            layer = tx.get("layer") or "LABELS"
+        elif isinstance(tx, (list, tuple)) and len(tx) >= 3:
+            x, y = _dxf_num(tx[0]), _dxf_num(tx[1])
+            if len(tx) >= 4 and _dxf_num(tx[2]) is not None \
+                    and not isinstance(tx[2], str):
+                size, text = _dxf_num(tx[2], 0.25), tx[3]
+                layer = tx[4] if len(tx) > 4 and tx[4] else "LABELS"
+            else:
+                size, text = 0.25, tx[2]
+                layer = tx[3] if len(tx) > 3 and tx[3] else "LABELS"
+        else:
+            continue
+        if x is not None and y is not None and str(text).strip():
+            texts.append([x, y, size or 0.25, str(text),
+                          str(layer)[:40]])
+    replace = {}
+    raw_replace = drawing.get("replace_texts") or {}
+    if isinstance(raw_replace, dict):
+        replace = {str(k): str(v) for k, v in raw_replace.items()}
+    elif isinstance(raw_replace, list):
+        for item in raw_replace:
+            if isinstance(item, dict) and "from" in item:
+                replace[str(item["from"])] = str(item.get("to", ""))
+            elif isinstance(item, (list, tuple)) and len(item) >= 2:
+                replace[str(item[0])] = str(item[1])
+    return lines, texts, replace
+
+
 def fill_dxf_template(data, spec):
     """Preserve template DXF verbatim; swap placeholder texts and
-    append spec entities (with layers) inside ENTITIES section."""
-    spec = spec or {}
-    drawing = spec.get("drawing") or {}
+    append spec entities (with layers) inside ENTITIES section.
+    NEVER raises for an empty/unmappable spec drawing: the shipped
+    template itself (structure/layers/entities intact) is a far
+    better deliverable than a tiny generic DXF, so fall back to
+    template + synthesised title/key-result texts, else verbatim."""
+    spec = spec if isinstance(spec, dict) else {}
     pairs = _dxf_pairs(data)
     if not pairs:
         raise ValueError("dxf template unparsable")
-    replace = {str(k): str(v) for k, v in
-               (drawing.get("replace_texts") or {}).items()}
+    spec_lines, spec_texts, replace = _spec_drawing(spec)
     entity, swapped = "", 0
     new_pairs = []
     for code, value in pairs:
@@ -1072,38 +1156,56 @@ def fill_dxf_template(data, spec):
     def pair(code, value):
         added.append((code, str(value)))
 
-    for ln in drawing.get("lines") or []:
-        try:
-            x1, y1, x2, y2 = [float(v) for v in ln[:4]]
-        except (TypeError, ValueError, IndexError):
-            continue
-        layer = str(ln[5])[:40] if len(ln) > 5 and ln[5] else "PLAN"
+    for x1, y1, x2, y2, label, layer in spec_lines:
         pair(0, "LINE"); pair(8, layer)
         pair(10, x1); pair(20, y1); pair(30, 0.0)
         pair(11, x2); pair(21, y2); pair(31, 0.0)
-        if len(ln) > 4 and ln[4]:
+        if label:
             pair(0, "TEXT"); pair(8, "LABELS")
             pair(10, (x1 + x2) / 2); pair(20, (y1 + y2) / 2)
-            pair(30, 0.0); pair(40, 0.25); pair(1, str(ln[4])[:250])
-    for tx in drawing.get("texts") or []:
-        try:
-            if len(tx) >= 4 and isinstance(tx[2], (int, float)):
-                x, y, size, text = float(tx[0]), float(tx[1]), \
-                    float(tx[2]), str(tx[3])
-                layer = str(tx[4])[:40] if len(tx) > 4 and tx[4] \
-                    else "LABELS"
-            else:
-                x, y, size, text = float(tx[0]), float(tx[1]), 0.25, \
-                    str(tx[2])
-                layer = str(tx[3])[:40] if len(tx) > 3 and tx[3] \
-                    else "LABELS"
-        except (TypeError, ValueError, IndexError):
-            continue
+            pair(30, 0.0); pair(40, 0.25); pair(1, label[:250])
+    for x, y, size, text, layer in spec_texts:
         pair(0, "TEXT"); pair(8, layer)
         pair(10, x); pair(20, y); pair(30, 0.0)
         pair(40, size); pair(1, text[:250])
     if not added and not swapped:
-        raise ValueError("no spec drawing mapped into dxf template")
+        # Empty/unmappable drawing (run 51514254370 failure): keep
+        # the template and stamp title + key results as TEXT below
+        # existing text, instead of raising into a tiny generic DXF.
+        notes = []
+        if str(spec.get("title") or "").strip():
+            notes.append(str(spec["title"]).strip()[:200])
+        for item in (spec.get("key_results") or [])[:12]:
+            if isinstance(item, dict) and item.get("name") is not None:
+                notes.append(
+                    f"{item['name']}: {item.get('value', '')} "
+                    f"{item.get('unit', '')}".strip()[:200])
+            elif item:
+                notes.append(str(item)[:200])
+        if not notes:
+            return data  # template verbatim, structure intact
+        xs, ys, heights, entity = [], [], [], ""
+        for code, value in pairs:
+            if code == 0:
+                entity = value.strip()
+            elif entity in ("TEXT", "MTEXT"):
+                num = _dxf_num(value)
+                if num is None:
+                    continue
+                if code == 10:
+                    xs.append(num)
+                elif code == 20:
+                    ys.append(num)
+                elif code == 40:
+                    heights.append(num)
+        base_x = min(xs) if xs else 0.0
+        height = sorted(heights)[len(heights) // 2] \
+            if heights else 0.25
+        base_y = (min(ys) - height * 2) if ys else 0.0
+        for idx, note in enumerate(notes):
+            pair(0, "TEXT"); pair(8, "LABELS")
+            pair(10, base_x); pair(20, base_y - idx * height * 1.6)
+            pair(30, 0.0); pair(40, height); pair(1, note)
     # Insert before ENTITIES ENDSEC; else new section before EOF.
     section, insert_at = "", None
     for i, (code, value) in enumerate(new_pairs):
@@ -1134,6 +1236,11 @@ def fill_from_template(name, data, spec):
         raise ValueError(f"no template fill for .{ext}")
     ok, reason = validate_deliverable(name, out)
     if not ok:
+        # Last resort: a valid shipped template verbatim beats any
+        # generic regeneration (structure/layers/sheets intact).
+        template_ok, _ = validate_deliverable(name, data)
+        if template_ok:
+            return data
         raise ValueError(f"template fill invalid: {reason}")
     return out
 
@@ -1273,8 +1380,9 @@ def package_script(deliverables: list[str], started: float,
         validate_deliverable, generate_from_spec, parse_spec_text,
         spec_richness, _norm_label, _cell_ref, _parse_ref,
         _xlsx_parts, inspect_xlsx_template, _xlsx_set_cell,
-        _find_label_cell, fill_xlsx_template, _dxf_pairs,
-        inspect_dxf_template, fill_dxf_template, fill_from_template,
+        _find_label_cell, fill_xlsx_template, _dxf_pairs, _dxf_num,
+        _spec_drawing, inspect_dxf_template, fill_dxf_template,
+        fill_from_template,
         inspect_template, discover_templates))
     repair = (
         # Validate every wanted file; repair invalid/missing/tiny
