@@ -383,3 +383,8 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   unmappable spec (no more TEMPLATE_FAIL ValueError -> thin generic),
   cap18 budget split planner2/worker10/verifier2/fix3. Tests ALL
   PASS. Next evidence: one gemini-3.8-flash wind run budget<=18.
+- 2026-12-24 stronger run 51520878698 (gemini-3.8-flash budget18,
+  original key): score 0.0, job 32m37s, probe 200, traj tool_calls=6
+  write_file=0 emit=0, HTTP 503 high-demand killed model after
+  planner. Hard-block held, template preserve COMPLETENESS PASS,
+  correctness vacuous. No batch. Retry fresh quota/lower demand.

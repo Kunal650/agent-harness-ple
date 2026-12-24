@@ -514,3 +514,20 @@ Fallback 27 Dec unchanged.
 - Next: ONE wind run gemini-3.8-flash budget<=18 original key only,
   quota-aware; watch emit_calls>0, CORRECTNESS verified>=5,
   COMPLETENESS PASS, score. No batch unless score>0.
+
+## Stronger-model run 51520878698 (2026-12-24)
+- Kunal: run stronger model today, quota full. Wind trials=1
+  gemini-3.8-flash call_budget=18, original first-account key only.
+  Job success 32m37s, models+chat probe HTTP 200 (probe ~5m45s).
+- Score STILL 0.0 status ok. traj tool_calls=6 write_file=0 emit=0:
+  model endpoint HTTP 503 high-demand after planner exploration,
+  harness recovered and packaged deterministically. Emit/correctness
+  not exercised (CORRECTNESS verified=0 vacuous again) - this time
+  serving availability, not model bypass: hard-block held (write=0).
+- Template preserve live-verified: all 3 templates VALID at template
+  sizes, pdf/md repaired, COMPLETENESS PASS. Zip grader-visible but
+  oversized (2.69MB, packaging fallback swept extra files) - content
+  absent, so no score. Fix packaging sweep before next run.
+- No batch (score=0 gate, quota care: 503 retries burn attempts).
+  Next: retry stronger flash on fresh quota / lower demand, or
+  flash-lite budget40 with hard-block (emit now unavoidable).
