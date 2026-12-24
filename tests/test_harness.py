@@ -288,6 +288,13 @@ def test_package_repairs_invalid_files():
             r.stdout + r.stderr
         assert "PACKAGED" in r.stdout and "missing= []" in r.stdout
         assert "COMPLETENESS" in r.stdout and "zip_bytes=" in r.stdout
+        # Depth gate visible in packaging log; repaired pdf/md
+        # clear minimum-content floors (run 51526309887 tiny586).
+        assert "SPEC_RICHNESS" in r.stdout, r.stdout
+        with zipfile.ZipFile(os.path.join(
+                td, "output", "submission.zip")) as z:
+            assert len(z.read("calculations.pdf")) >= 1200
+            assert len(z.read("design_basis.md")) >= 1000
         with zipfile.ZipFile(os.path.join(
                 td, "output", "submission.zip")) as z:
             assert sorted(z.namelist()) == sorted(WANTED5)
@@ -319,14 +326,33 @@ def test_emit_deliverables_tool():
 
 RICH_SPEC = {
     "title": "Wind Diaphragm Shear",
-    "summary": "x" * 100,
+    "summary": ("Wind diaphragm shear and collector forces were "
+                "checked by tributary area for every lateral line; "
+                "the governing unit shear, collector force and "
+                "utilisations below come from the cited wind "
+                "pressure and geometry inputs, with every value "
+                "recomputed from its recorded expression."),
     "key_results": [{"name": f"R{i}", "value": i * 1.5, "unit": "kN",
-                     "source": "calc", "expression": f"{i} * 1.5",
+                     "source": "calc from cited inputs",
+                     "expression": f"{i} * 1.5",
                      "dimension_expr": "kN"} for i in range(5)],
-    "sections": [{"heading": f"S{i}", "body": "body text here"}
+    "sections": [{"heading": f"S{i}",
+                  "body": ("Method and governing checks for this "
+                           "part of the design are recorded here "
+                           "with the input sources, the load path "
+                           "assumed, and how the result was "
+                           "cross-checked against the schedule "
+                           "values and the drawing labels "
+                           "before issue.")}
                  for i in range(3)],
-    "calculations": [f"calc {i} = {i}" for i in range(5)],
-    "assumptions": ["a1", "a2", "a3"],
+    "calculations": [
+        f"Step {i}: demand = {i} kN/m x 6.0 m tributary width "
+        f"= {i * 6} kN at line {i}, checked against capacity"
+        for i in range(5)],
+    "assumptions": [
+        "Rigid diaphragm behaviour assumed for load distribution",
+        "Wind pressure taken from the cited input schedule only",
+        "Collector splices checked separately from diaphragm shear"],
     "tables": [
         {"file": "lateral_schedule.xlsx", "sheet": "Schedule",
          "columns": ["Line", "Shear", "Unit"],
@@ -353,6 +379,82 @@ def test_spec_richness_and_budgets():
                               "verifier": 4, "fix": 8}, h2.budgets
     finally:
         del os.environ["HARNESS_CALL_BUDGET"]
+
+
+def test_spec_depth_gate_and_doc_floors():
+    """Run 51526309887: emit=2, verified=0, pdf tiny586, md 271B.
+    Depth (not item counts) must gate richness; generated pdf/md
+    must clear minimum-content floors even from a thin spec;
+    thin emit is rejected with exact missing fields."""
+    import copy
+    from harness import correctness_report
+    # Expression-less key_results do not count toward richness.
+    spec = copy.deepcopy(RICH_SPEC)
+    for kr in spec["key_results"]:
+        del kr["expression"]
+    r = spec_richness(spec, WANTED5)
+    assert not r["rich"], r
+    assert any("key_results_with_expression 0/5" in m
+               for m in r["missing"]), r["missing"]
+    # One-line sections/calculations/assumptions do not count.
+    spec = copy.deepcopy(RICH_SPEC)
+    spec["sections"] = [{"heading": f"S{i}", "body": "short"}
+                        for i in range(3)]
+    spec["calculations"] = [f"c{i}={i}" for i in range(5)]
+    spec["assumptions"] = ["a1", "a2", "a3"]
+    spec["summary"] = "too short"
+    r = spec_richness(spec, WANTED5)
+    assert not r["rich"], r
+    joined = "; ".join(r["missing"])
+    for frag in ("sections_with_body", "section_chars",
+                 "calculations_substantive", "calculation_chars",
+                 "assumptions_substantive", "summary_chars"):
+        assert frag in joined, (frag, r["missing"])
+    # Vacuous correctness is not a pass with a deliverable set.
+    rep = correctness_report({"key_results": []}, WANTED5)
+    assert not rep["ok"] and rep["verified"] == 0, rep
+    assert any("verified key_results 0/5" in i
+               for i in rep["issues"]), rep
+    # Generated pdf/md clear floors even from an empty/thin spec,
+    # so packaging repair can never re-create a tiny document.
+    for thin in ({}, MOCK_SPEC):
+        out = generate_from_spec(thin, WANTED5)
+        assert len(out["calculations.pdf"]) >= 1200, \
+            len(out["calculations.pdf"])
+        assert len(out["design_basis.md"]) >= 1000, \
+            len(out["design_basis.md"])
+    # Thin emit rejected as incomplete with exact missing fields;
+    # rich emit accepted. Provisional files still written.
+    async def run():
+        ev = FakeEvaluator()
+        transport = Transport(ev.send, ev.recv)
+        await transport.start()
+        harness = Harness(transport, scripted_model())
+        ctx = TaskContext(instruction="wind task",
+                          limits={"agent_timeout_sec": 3600})
+        ctx.deliverables = ["output/submission.zip"] + WANTED5
+        thin = json.loads(await harness.run_tool(
+            "emit_deliverables", {"spec": MOCK_SPEC}, ctx))
+        assert thin["accepted"] is False, thin
+        assert thin["status"] == "incomplete_rejected", thin
+        assert "REJECTED" in thin["next"], thin["next"]
+        assert "key_results_with_expression" in thin["next"]
+        assert "output/calculations.pdf" in ev.files
+        assert len(ev.files["output/calculations.pdf"]) >= 1200
+        assert len(ev.files["output/design_basis.md"]) >= 1000
+        # Corrections re-emit must also fix the thin spec's
+        # unverified key_result (merge preserves it otherwise).
+        import copy as _copy
+        fixed = _copy.deepcopy(RICH_SPEC)
+        fixed["key_results"].append(
+            {"name": "Diaphragm shear", "value": 42.5,
+             "unit": "kN/m", "source": "calc from cited inputs",
+             "expression": "85 / 2", "dimension_expr": "kN/m"})
+        rich = json.loads(await harness.run_tool(
+            "emit_deliverables", {"spec": fixed}, ctx))
+        assert rich["accepted"] is True, rich
+        assert rich["correctness"]["verified"] >= 5, rich
+    asyncio.run(run())
 
 
 def test_early_emit_forced():
@@ -900,6 +1002,7 @@ if __name__ == "__main__":
     test_package_repairs_invalid_files()
     test_emit_deliverables_tool()
     test_spec_richness_and_budgets()
+    test_spec_depth_gate_and_doc_floors()
     test_early_emit_forced()
     test_template_xlsx_fill_preserves_structure()
     test_template_dxf_fill_preserves_structure()
