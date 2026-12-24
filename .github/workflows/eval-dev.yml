@@ -10,9 +10,16 @@ name: eval-dev
 #   gemini-3.8-flash / gemini-4-hydrogen (~20/day: one task + judge
 #   + retries would exhaust the day).
 # and gated dataset (secret HF_TOKEN). Kunal approved kit code 2026-12-22.
-# Gated-data safety: NO artifact uploads, NO raw logs printed. Only a
-# sanitized score summary (task id / score / status) is echoed.
-# Judge = same self-hosted model (documented in writeup).
+# Gated-data safety: NO raw logs printed. Only a sanitized score
+# summary (task id / score / status) is echoed. Judge = same model
+# (documented in writeup).
+# export_artifacts=true: eval/run.py writes artifacts/ into the entry
+# copy (competition requires committed artifacts/; staff confirmed a
+# public repo may include dev artifacts, personal-model documented).
+# Before upload: trajectory.json (optional, never graded, contains
+# prompts) is REMOVED, secret-pattern scan must pass, kit artifacts
+# review runs in-job. Only the sanitized artifacts/ folder is
+# uploaded (1-day retention) for commit into this repo.
 on:
   workflow_dispatch:
     inputs:
@@ -41,6 +48,11 @@ on:
         description: "Max harness model attempts per task (flash-lite free ~500/day, max 80)"
         required: false
         default: "40"
+      export_artifacts:
+        description: "Export artifacts/ (sanitized, no trajectory) for commit"
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: read
 env:
@@ -170,6 +182,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TUNNEL_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
           TUNNEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+          EXPORT_ARTIFACTS: ${{ inputs.export_artifacts }}
         run: |
           if [ "$MODEL_SOURCE" = "gemini-api" ]; then
             export MODEL_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai"
@@ -184,12 +197,15 @@ jobs:
             export JUDGE_API_KEY="$TUNNEL_API_KEY"
             export JUDGE_MODEL="qwen3-14b"
           fi
+          EXPORT_FLAG="--no-export"
+          if [ "$EXPORT_ARTIFACTS" = "true" ]; then EXPORT_FLAG=""; fi
+          echo "export_artifacts=$EXPORT_ARTIFACTS flag='$EXPORT_FLAG'"
           set +e
           uv run python eval/run.py /tmp/entry-local \
             --model-base-url "$MODEL_BASE_URL" \
             --tasks "${{ inputs.tasks }}" \
             --trials "${{ inputs.trials }}" \
-            --attempts 1 --no-export \
+            --attempts 1 $EXPORT_FLAG \
             --out /tmp/eval-out > /tmp/eval.log 2>&1
           echo "eval exit code: $?"
           echo "--- sanitized summary (scores/diagnostics only, no gated content) ---"
@@ -247,6 +263,47 @@ jobs:
                      "fail", "missing", "deliverable", "verifier"):
               print(f"log_count {kw}={log.count(kw)}")
           PY
+      - name: Sanitize + verify exported artifacts (export mode only)
+        if: ${{ inputs.export_artifacts }}
+        working-directory: /tmp/ple-kit
+        run: |
+          set -e
+          test -d /tmp/entry-local/artifacts
+          # trajectory.json is optional + never graded and holds prompts:
+          # never commit/upload it. Manifest does not record it.
+          find /tmp/entry-local/artifacts -name trajectory.json -delete
+          # Secret-pattern scan over text files (names only on hit).
+          if grep -rIlE 'AIza[0-9A-Za-z_-]{20,}|hf_[0-9A-Za-z]{20,}|sk-[0-9A-Za-z]{20,}|Bearer [0-9A-Za-z._-]{20,}' \
+               /tmp/entry-local/artifacts; then
+            echo "SECRET PATTERN FOUND - refusing upload"; exit 1
+          fi
+          echo "secret scan clean"
+          echo "--- artifacts file list (names+sizes only) ---"
+          find /tmp/entry-local/artifacts -type f -printf '%P %sB\n' | sort
+          echo "--- manifest summary (task/reward/model only) ---"
+          python3 - <<'PY'
+          import json, pathlib
+          m = json.loads(pathlib.Path(
+              "/tmp/entry-local/artifacts/manifest.json").read_text())
+          print("harness model_api:", (m.get("harness") or {}).get("model_api"))
+          for task, e in sorted((m.get("tasks") or {}).items()):
+              print(task, "reward=", e.get("reward"), "ended=", e.get("ended"),
+                    "files=", len(e.get("files") or {}))
+          PY
+          echo "--- kit artifacts review ---"
+          uv run python -m kit artifacts /tmp/entry-local || \
+            echo "kit artifacts exit=$? (see review above)"
+          rm -rf /tmp/artifacts-export
+          mkdir -p /tmp/artifacts-export
+          cp -r /tmp/entry-local/artifacts /tmp/artifacts-export/artifacts
+      - name: Upload sanitized artifacts for commit (export mode only)
+        if: ${{ inputs.export_artifacts }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ple-artifacts-${{ github.run_id }}
+          path: /tmp/artifacts-export/
+          retention-days: 1
+          if-no-files-found: error
       - name: Disk check
         if: always()
         run: df -h / | tail -1

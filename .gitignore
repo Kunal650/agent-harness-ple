@@ -8,7 +8,8 @@
 credentials*
 
 # Generated / large
-artifacts/
+# NOTE: artifacts/ must NOT be ignored — kit refuses an entry whose
+# .gitignore ignores the whole artifacts/ folder (docs/artifacts.md).
 __pycache__/
 *.pyc
 .venv/
