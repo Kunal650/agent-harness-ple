@@ -842,7 +842,18 @@ def _find_label_cell(cells, label):
     part = [(c, r) for (c, r), cell in cells.items()
             if isinstance(cell["value"], str)
             and want in _norm_label(cell["value"])]
-    return sorted(part, key=lambda p: (p[1], p[0]))[0] if part else None
+    if part:
+        return sorted(part, key=lambda p: (p[1], p[0]))[0]
+    # Semantic fallback: synonyms/abbreviations (collector=drag strut,
+    # diaphragm=deck, governing=max...). Threshold guards wrong fills.
+    scored = [(label_match_score(label, cell["value"]), r, c)
+              for (c, r), cell in cells.items()
+              if isinstance(cell["value"], str)]
+    scored = [x for x in scored if x[0] >= 0.5]
+    if scored:
+        _score, r, c = sorted(scored, key=lambda x: (-x[0], x[1], x[2]))[0]
+        return c, r
+    return None
 
 
 def fill_xlsx_template(data, spec, filename=""):
@@ -858,7 +869,15 @@ def fill_xlsx_template(data, spec, filename=""):
     filled = 0
 
     def pick_sheet(name):
-        return by_name.get(_norm_label(name)) or sheets[0]
+        exact = by_name.get(_norm_label(name))
+        if exact:
+            return exact
+        scored = sorted(((label_match_score(name, sh["name"]), i)
+                         for i, sh in enumerate(sheets)),
+                        key=lambda x: (-x[0], x[1]))
+        if scored and scored[0][0] >= 0.5:
+            return sheets[scored[0][1]]
+        return sheets[0]
 
     for table in _spec_tables(spec):
         tfile = os.path.basename(table["file"] or "")
@@ -876,9 +895,22 @@ def fill_xlsx_template(data, spec, filename=""):
                               for c in range(0, 40)
                               if (c, row) in cells
                               and isinstance(cells[(c, row)]["value"], str)}
-                hits = {i: row_labels[_norm_label(col)]
-                        for i, col in enumerate(columns)
-                        if _norm_label(col) in row_labels}
+                hits = {}
+                for i, col in enumerate(columns):
+                    if _norm_label(col) in row_labels:
+                        hits[i] = row_labels[_norm_label(col)]
+                        continue
+                    # Semantic header mapping: "diaphragm shear"
+                    # column -> "Unit Shear (kips/ft)" template header.
+                    best_lab, best_score = None, 0.0
+                    for lab, cidx in row_labels.items():
+                        if cidx in hits.values():
+                            continue
+                        score = label_match_score(col, lab)
+                        if score > best_score:
+                            best_lab, best_score = lab, score
+                    if best_lab is not None and best_score >= 0.5:
+                        hits[i] = row_labels[best_lab]
                 if len(hits) > best:
                     best, header_row, col_map = len(hits), row, hits
             if best == 0:
@@ -1318,6 +1350,419 @@ def discover_templates(roots, wanted, started=0):
     return found
 
 
+# ------------------------------------------------- engineering correctness
+# Mechanics complete (run 51516613922: COMPLETENESS PASS, zip 26128B,
+# score 0): remaining blocker is CONTENT correctness. Deterministic
+# gates, all self-contained for embedding in packaging scripts:
+# 1. Every key_result must carry an arithmetic `expression`; code
+#    recomputes it (safe AST eval, same rules as calc tool) and
+#    CORRECTS the value on mismatch. No expression = unverified.
+# 2. Unit/dimension checks: compound units (kN/m, kip/ft, kN*m,
+#    lb/ft2...) parsed to dimension vectors; optional
+#    `dimension_expr` (e.g. "kN/m * m") must match the result unit.
+# 3. Cross-file consistency: same named number in key_results,
+#    tables, template_cells and calculations lines must agree.
+# 4. Semantic template-label mapping (synonyms/abbreviations) so
+#    "drag strut force" finds a "Collector Force" template label.
+
+_UNIT_DIMS = {
+    # token: (dimension dict, factor to SI base m/kg/s/A)
+    "mm": ({"L": 1}, 1e-3), "cm": ({"L": 1}, 1e-2), "m": ({"L": 1}, 1.0),
+    "km": ({"L": 1}, 1e3), "in": ({"L": 1}, 0.0254),
+    "ft": ({"L": 1}, 0.3048), "yd": ({"L": 1}, 0.9144),
+    "g": ({"M": 1}, 1e-3), "kg": ({"M": 1}, 1.0), "t": ({"M": 1}, 1e3),
+    "lb": ({"M": 1, "L": 1, "T": -2}, 4.4482216152605),
+    "lbs": ({"M": 1, "L": 1, "T": -2}, 4.4482216152605),
+    "s": ({"T": 1}, 1.0),
+    "min": ({"T": 1}, 60.0), "h": ({"T": 1}, 3600.0),
+    "n": ({"M": 1, "L": 1, "T": -2}, 1.0),
+    "kn": ({"M": 1, "L": 1, "T": -2}, 1e3),
+    "mn": ({"M": 1, "L": 1, "T": -2}, 1e6),
+    "kip": ({"M": 1, "L": 1, "T": -2}, 4448.2216152605),
+    "kips": ({"M": 1, "L": 1, "T": -2}, 4448.2216152605),
+    "lbf": ({"M": 1, "L": 1, "T": -2}, 4.4482216152605),
+    "pa": ({"M": 1, "L": -1, "T": -2}, 1.0),
+    "kpa": ({"M": 1, "L": -1, "T": -2}, 1e3),
+    "mpa": ({"M": 1, "L": -1, "T": -2}, 1e6),
+    "gpa": ({"M": 1, "L": -1, "T": -2}, 1e9),
+    "psi": ({"M": 1, "L": -1, "T": -2}, 6894.757293168),
+    "ksi": ({"M": 1, "L": -1, "T": -2}, 6894757.293168),
+    "psf": ({"M": 1, "L": -1, "T": -2}, 47.88025898),
+    "ksf": ({"M": 1, "L": -1, "T": -2}, 47880.25898),
+    "w": ({"M": 1, "L": 2, "T": -3}, 1.0),
+    "kw": ({"M": 1, "L": 2, "T": -3}, 1e3),
+    "j": ({"M": 1, "L": 2, "T": -2}, 1.0),
+    "kj": ({"M": 1, "L": 2, "T": -2}, 1e3),
+    "a": ({"A": 1}, 1.0), "ka": ({"A": 1}, 1e3),
+    "v": ({"M": 1, "L": 2, "T": -3, "A": -1}, 1.0),
+    "kv": ({"M": 1, "L": 2, "T": -3, "A": -1}, 1e3),
+    "l": ({"L": 3}, 1e-3), "gal": ({"L": 3}, 3.785411784e-3),
+    "gpm": ({"L": 3, "T": -1}, 6.30901964e-5),
+    "cfm": ({"L": 3, "T": -1}, 4.719474432e-4),
+    "deg": ({}, 1.0), "rad": ({}, 1.0), "%": ({}, 0.01),
+    "": ({}, 1.0), "-": ({}, 1.0), "none": ({}, 1.0),
+    "ratio": ({}, 1.0), "count": ({}, 1.0), "ea": ({}, 1.0),
+}
+
+
+def parse_unit(unit):
+    """Compound unit -> (dimension dict, SI factor) or None.
+
+    Handles kN/m, kip/ft, kN*m, kip-ft, lb/ft2, m3/s, in^2, kN/m^2.
+    """
+    import re
+    text = str(unit or "").strip().lower()
+    text = text.replace("·", "*").replace("×", "*").replace(" ", "")
+    if text in _UNIT_DIMS:
+        dims, fac = _UNIT_DIMS[text]
+        return dict(dims), fac
+    # kip-ft / kn-m style moment: hyphen between two unit tokens
+    if "*" not in text and "/" not in text and "-" in text:
+        parts = text.split("-")
+        if len(parts) == 2 and all(p in _UNIT_DIMS for p in parts):
+            text = "*".join(parts)
+    dims, factor = {}, 1.0
+    # split keeping operators; exponent applies to previous token
+    tokens = re.findall(r"[*/]|[^*/]+", text)
+    sign, expect_unit = 1, True
+    for tok in tokens:
+        if tok in ("*", "/"):
+            if expect_unit:
+                return None
+            sign = 1 if tok == "*" else -1
+            expect_unit = True
+            continue
+        m = re.match(r"^([a-z%]+)(?:\^?(-?\d+))?$", tok)
+        if not m or m.group(1) not in _UNIT_DIMS:
+            return None
+        base_dims, base_fac = _UNIT_DIMS[m.group(1)]
+        power = int(m.group(2) or 1) * sign
+        for dim, exp in base_dims.items():
+            dims[dim] = dims.get(dim, 0) + exp * power
+            if dims[dim] == 0:
+                del dims[dim]
+        factor *= base_fac ** power
+        sign, expect_unit = 1, False
+    if expect_unit:
+        return None
+    return dims, factor
+
+
+def _dimension_expr_dims(expr):
+    """Dimension of e.g. 'kN/m * m' or 'kip/ft / ft'; None if bad."""
+    import re
+    text = str(expr or "").strip()
+    if not text:
+        return None
+    # reuse parse_unit by normalising spaces around operators
+    compact = re.sub(r"\s+", "", text).lower()
+    parsed = parse_unit(compact)
+    return parsed[0] if parsed else None
+
+
+def _safe_eval(expression):
+    """Safe arithmetic eval (same whitelist as calc tool)."""
+    import ast
+    import math
+    funcs = {"sqrt": math.sqrt, "log": math.log, "log10": math.log10,
+             "exp": math.exp, "sin": math.sin, "cos": math.cos,
+             "tan": math.tan, "asin": math.asin, "acos": math.acos,
+             "atan": math.atan, "atan2": math.atan2, "abs": abs,
+             "min": min, "max": max, "round": round, "ceil": math.ceil,
+             "floor": math.floor}
+    consts = {"pi": math.pi, "e": math.e, "g": 9.80665}
+    binops = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b,
+              ast.Mult: lambda a, b: a * b, ast.Div: lambda a, b: a / b,
+              ast.FloorDiv: lambda a, b: a // b, ast.Mod: lambda a, b: a % b,
+              ast.Pow: lambda a, b: a ** b}
+
+    def ev(node):
+        if isinstance(node, ast.Expression):
+            return ev(node.body)
+        if isinstance(node, ast.Constant) and \
+                isinstance(node.value, (int, float)):
+            return float(node.value)
+        if isinstance(node, ast.Name) and node.id in consts:
+            return consts[node.id]
+        if isinstance(node, ast.BinOp) and type(node.op) in binops:
+            return binops[type(node.op)](ev(node.left), ev(node.right))
+        if isinstance(node, ast.UnaryOp) and \
+                type(node.op) in (ast.UAdd, ast.USub):
+            val = ev(node.operand)
+            return val if isinstance(node.op, ast.UAdd) else -val
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
+                and node.func.id in funcs and not node.keywords:
+            return float(funcs[node.func.id](
+                *[ev(a) for a in node.args]))
+        raise ValueError(f"disallowed: {type(node).__name__}")
+
+    return ev(ast.parse(str(expression), mode="eval"))
+
+
+def _as_number(value):
+    try:
+        return float(str(value).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def verify_key_results(spec):
+    """Recompute every key_result from its expression; correct in place.
+
+    Returns report dict. A key result without a usable expression is
+    UNVERIFIED (mandatory-calc gate); a value disagreeing with its
+    expression by >0.5% is corrected to the computed value so every
+    generated file carries the calc-verified number.
+    """
+    spec = spec or {}
+    report = {"verified": 0, "corrected": 0, "unverified": [],
+              "unit_issues": [], "dimension_issues": []}
+    for kr in spec.get("key_results") or []:
+        if not isinstance(kr, dict):
+            report["unverified"].append(str(kr)[:40])
+            continue
+        name = str(kr.get("name") or "result")[:60]
+        unit = str(kr.get("unit") or "")
+        parsed = parse_unit(unit)
+        if parsed is None:
+            report["unit_issues"].append(f"{name}: unknown unit {unit!r}")
+        dim_expr = kr.get("dimension_expr") or kr.get("dimensions")
+        if dim_expr and parsed is not None:
+            want = _dimension_expr_dims(dim_expr)
+            if want is None:
+                report["dimension_issues"].append(
+                    f"{name}: bad dimension_expr {dim_expr!r}")
+            elif want != parsed[0]:
+                report["dimension_issues"].append(
+                    f"{name}: dimension_expr {dim_expr!r} != unit {unit!r}")
+        expr = kr.get("expression") or kr.get("calc") or kr.get("formula")
+        value = _as_number(kr.get("value"))
+        if not expr:
+            report["unverified"].append(name)
+            continue
+        try:
+            computed = _safe_eval(expr)
+        except Exception as exc:  # noqa: BLE001
+            report["unverified"].append(f"{name}: expression error {exc}")
+            continue
+        kr["verified_value"] = computed
+        if value is None or abs(computed - value) > \
+                max(0.005 * abs(computed), 1e-9):
+            kr["value"] = round(computed, 6)
+            report["corrected"] += 1
+        report["verified"] += 1
+    return report
+
+
+_LABEL_SYNONYMS = {
+    "collector": {"drag", "strut"}, "drag": {"collector"},
+    "strut": {"collector"}, "chord": {"flange"},
+    "flange": {"chord"}, "diaphragm": {"deck"},
+    "deck": {"diaphragm"}, "shear": {"lateral"},
+    "lateral": {"shear"}, "max": {"maximum", "peak", "governing"},
+    "maximum": {"max", "peak", "governing"},
+    "governing": {"max", "maximum", "critical"},
+    "critical": {"governing"}, "allowable": {"capacity", "permitted"},
+    "capacity": {"allowable", "strength"},
+    "strength": {"capacity"}, "demand": {"required", "load"},
+    "required": {"demand"}, "load": {"demand", "force"},
+    "force": {"load"}, "unit": {"per"}, "qty": {"quantity", "count"},
+    "quantity": {"qty", "count"}, "dia": {"diameter"},
+    "diameter": {"dia"}, "thk": {"thickness"},
+    "thickness": {"thk"}, "wt": {"weight"}, "weight": {"wt"},
+    "elev": {"elevation"}, "elevation": {"elev"},
+    "deflection": {"drift", "displacement"},
+    "drift": {"deflection", "displacement"},
+    "reaction": {"support"}, "moment": {"flexure"},
+    "axial": {"compression", "tension"},
+    "utilisation": {"utilization", "ratio"},
+    "utilization": {"utilisation", "ratio"},
+}
+_LABEL_STOP = {"the", "of", "at", "for", "and", "in", "on", "to", "a",
+               "an", "value", "result", "total"}
+
+
+def _label_tokens(text):
+    import re
+    raw = re.sub(r"\([^)]*\)", " ", str(text or "").lower())
+    toks = [t for t in re.split(r"[^a-z0-9]+", raw)
+            if t and t not in _LABEL_STOP and not t.isdigit()]
+    expanded = set(toks)
+    for tok in toks:
+        expanded |= _LABEL_SYNONYMS.get(tok, set())
+    return expanded
+
+
+def label_match_score(want, candidate):
+    """0..1 semantic label similarity (exact=1, synonyms counted)."""
+    if _norm_label(want) and _norm_label(want) == _norm_label(candidate):
+        return 1.0
+    a, b = _label_tokens(want), _label_tokens(candidate)
+    if not a or not b:
+        return 0.0
+    inter = len(a & b)
+    if not inter:
+        return 0.0
+    return inter / max(len(a), len(b))
+
+
+def spec_consistency(spec):
+    """Cross-file number conflicts inside one spec.
+
+    The same named quantity must carry the same value in key_results,
+    table rows, template_cells and calculations lines; generated
+    md/pdf/xlsx/dxf all read this spec, so a conflict here becomes a
+    cross-file contradiction in the deliverable set.
+    """
+    spec = spec or {}
+    seen = {}          # norm name -> (value, where)
+    conflicts = []
+
+    def record(name, value, where):
+        num = _as_number(value)
+        key = _norm_label(name)
+        if num is None or not key:
+            return
+        if key in seen:
+            old_val, old_where = seen[key]
+            if abs(num - old_val) > max(0.005 * abs(old_val), 1e-9):
+                conflicts.append(
+                    f"{name}: {old_val:g} ({old_where}) vs "
+                    f"{num:g} ({where})")
+        else:
+            seen[key] = (num, where)
+
+    for kr in spec.get("key_results") or []:
+        if isinstance(kr, dict):
+            record(kr.get("name"), kr.get("value"), "key_results")
+    for table in _spec_tables(spec):
+        for row in table["rows"]:
+            if len(row) >= 2 and isinstance(row[0], str):
+                for cell in row[1:]:
+                    if _as_number(cell) is not None:
+                        record(row[0], cell,
+                               f"table {table['file'] or table['sheet']}")
+                        break
+    for entry in spec.get("template_cells") or []:
+        if isinstance(entry, dict) and entry.get("label"):
+            record(entry["label"], entry.get("value"), "template_cells")
+    import re
+    for line in spec.get("calculations") or []:
+        m = re.match(r"\s*([A-Za-z][\w /()\-]{2,60}?)\s*=\s*"
+                     r"(-?[\d,]*\.?\d+(?:[eE][-+]?\d+)?)", str(line))
+        if m and "*" not in m.group(1) and "/" not in m.group(1):
+            record(m.group(1), m.group(2), "calculations")
+    return conflicts
+
+
+def correctness_report(spec, wanted=None):
+    """Full deterministic correctness gate for an emitted spec."""
+    verify = verify_key_results(spec)
+    conflicts = spec_consistency(spec)
+    issues = ([f"unverified key_result (add expression): {n}"
+               for n in verify["unverified"]]
+              + verify["unit_issues"] + verify["dimension_issues"]
+              + [f"cross-file conflict: {c}" for c in conflicts])
+    return {"ok": not issues, "verified": verify["verified"],
+            "corrected": verify["corrected"],
+            "unverified": len(verify["unverified"]),
+            "unit_issues": len(verify["unit_issues"]),
+            "dimension_issues": len(verify["dimension_issues"]),
+            "conflicts": len(conflicts), "issues": issues[:12]}
+
+
+def merge_spec(base, delta):
+    """Corrections-only second emit: merge delta over base spec.
+
+    Key results/sections/tables/template_cells replace by identity;
+    everything the correction emit omits is preserved, so a thin
+    second emit can never regress a rich first emit.
+    """
+    import copy
+    out = copy.deepcopy(base or {})
+    delta = delta or {}
+    for key in ("title", "summary", "drawing"):
+        if delta.get(key):
+            out[key] = copy.deepcopy(delta[key])
+    for key in ("calculations", "assumptions", "lines"):
+        if delta.get(key):
+            merged = list(out.get(key) or [])
+            for item in delta[key]:
+                if item not in merged:
+                    merged.append(item)
+            out[key] = merged
+
+    def merge_named(key, identity):
+        if not delta.get(key):
+            return
+        items = list(out.get(key) or [])
+        index = {identity(it): i for i, it in enumerate(items)
+                 if isinstance(it, dict)}
+        for item in delta[key]:
+            if not isinstance(item, dict):
+                if item not in items:
+                    items.append(item)
+                continue
+            ident = identity(item)
+            if ident in index:
+                items[index[ident]] = copy.deepcopy(item)
+            else:
+                index[ident] = len(items)
+                items.append(copy.deepcopy(item))
+        out[key] = items
+
+    merge_named("key_results",
+                lambda it: _norm_label(it.get("name")))
+    merge_named("sections",
+                lambda it: _norm_label(it.get("heading")))
+    merge_named("tables",
+                lambda it: (_norm_label(it.get("file")),
+                            _norm_label(it.get("sheet")
+                                        or it.get("name"))))
+    merge_named("template_cells",
+                lambda it: (_norm_label(it.get("file")),
+                            _norm_label(it.get("sheet")),
+                            _norm_label(it.get("cell")
+                                        or it.get("label"))))
+    for key, value in delta.items():
+        if key not in out and value:
+            out[key] = copy.deepcopy(value)
+    return out
+
+
+def verifier_checklist(instruction, deliverables, templates=None):
+    """Deterministic checklist the verifier must walk item by item."""
+    import re
+    lines = ["VERIFIER CHECKLIST (answer each; PASS only if all pass):"]
+    for d in deliverables or []:
+        lines.append(f"- [ ] deliverable exists, valid format, "
+                     f"non-trivial content: {d}")
+    for name in sorted((templates or {}).keys()):
+        lines.append(f"- [ ] template structure preserved + filled "
+                     f"(sheets/headers/labels/layers): {name}")
+    lines += [
+        "- [ ] every key number re-derived with calc from cited inputs",
+        "- [ ] units on every result; dimension of each formula "
+        "matches its result unit (force/length vs force etc.)",
+        "- [ ] same named number identical in every file "
+        "(xlsx/md/pdf/dxf cross-check)",
+        "- [ ] template labels/columns filled with the quantity they "
+        "name (semantic check, not just non-empty)",
+        "- [ ] hard constraints/limits in instruction checked with "
+        "margin stated; governing case identified",
+        "- [ ] assumptions explicit where inputs missing; no invented "
+        "input data presented as sourced",
+    ]
+    checks = re.findall(
+        r"[^.\n]*(?:must|shall|required|limit|maximum|minimum|"
+        r"not exceed|at least|exactly)[^.\n]*", str(instruction or ""),
+        flags=re.I)
+    for chk in checks[:12]:
+        lines.append(f"- [ ] instruction requirement: "
+                     f"{chk.strip()[:160]}")
+    return "\n".join(lines)
+
+
 def template_scan_script(deliverables, workdir=""):
     """Container script: discover templates + sanitized structure JSON."""
     import inspect as _inspect
@@ -1383,7 +1828,16 @@ def package_script(deliverables: list[str], started: float,
         _find_label_cell, fill_xlsx_template, _dxf_pairs, _dxf_num,
         _spec_drawing, inspect_dxf_template, fill_dxf_template,
         fill_from_template,
-        inspect_template, discover_templates))
+        inspect_template, discover_templates,
+        parse_unit, _dimension_expr_dims, _safe_eval, _as_number,
+        verify_key_results, _label_tokens, label_match_score,
+        spec_consistency, correctness_report))
+    # correctness section globals are not functions; prepend them
+    import inspect as _ins2
+    _globals_src = ""
+    for _gname in ("_UNIT_DIMS", "_LABEL_SYNONYMS", "_LABEL_STOP"):
+        _globals_src += f"{_gname} = {globals()[_gname]!r}\n"
+    gen_src = _globals_src + gen_src
     repair = (
         # Validate every wanted file; repair invalid/missing/tiny
         # ones deterministically from _spec.json or harvested notes.
@@ -1415,6 +1869,14 @@ def package_script(deliverables: list[str], started: float,
         # shipped an xlsx/dxf template, fill it from the spec and
         # prefer it over any generic/model file. Sanitized log:
         # names/counts only, never template content.
+        "try:\n"
+        "    _corr=correctness_report(spec,wanted)\n"
+        "    print('CORRECTNESS ok=',_corr['ok'],'verified=',"
+        "_corr['verified'],'corrected=',_corr['corrected'],"
+        "'unverified=',_corr['unverified'],'unit_issues=',"
+        "_corr['unit_issues'],'dimension_issues=',"
+        "_corr['dimension_issues'],'conflicts=',_corr['conflicts'])\n"
+        "except Exception as e: print('CORRECTNESS_FAIL',type(e).__name__)\n"
         "templates=discover_templates(roots,wanted,started)\n"
         "for name,tpath in sorted(templates.items()):\n"
         "    try:\n"
@@ -1830,7 +2292,10 @@ TOOLS_ALL = [
           "Generate VALID deliverable files (xlsx/pdf/dxf/md/csv) from a "
           "structured spec. Use this instead of hand-writing binary "
           "formats. spec: {title, summary, key_results:[{name,value,unit,"
-          "source}], sections:[{heading,body}], calculations:[str], "
+          "source,expression,dimension_expr}] (expression REQUIRED: "
+          "arithmetic over cited input numbers, code recomputes and "
+          "corrects value; dimension_expr e.g. 'kN/m * m' must match "
+          "unit), sections:[{heading,body}], calculations:[str], "
           "tables:[{file,sheet,columns,rows}], drawing:{lines:"
           "[[x1,y1,x2,y2,label,layer]],texts:[[x,y,text,layer]],"
           "replace_texts:{old:new}}, template_cells:[{file,sheet,"
@@ -1839,7 +2304,9 @@ TOOLS_ALL = [
           "match template sheet/header names exactly and values map "
           "into template cells/labels; code fills the template. "
           "Numbers must come from calc/scripts. Call once numbers are "
-          "known, then refine by calling again with an updated spec.",
+          "known; re-emit ONLY corrections (changed key_results/"
+          "tables/sections) - code merges over the previous spec, "
+          "omitted parts are preserved.",
           {"spec": {"type": "object"}}, ["spec"]),
     _tool("mcp_list", "List tools of a task MCP server (names + short descriptions).",
           {"server": {"type": "string"}}, []),
@@ -1910,6 +2377,9 @@ are almost the whole score. Rules:
 - Read the full instruction and inventory every input file before designing.
 - Every number through the calc tool or a script you run; never mental arithmetic.
   State units on every intermediate and result; check unit consistency.
+- Every key_result in emit spec MUST carry expression (arithmetic over cited
+  input numbers) + unit + dimension_expr; code recomputes/corrects it and
+  flags unverified results. Same named number must agree in every file.
 - Keep a constraint register: hard constraints (safety/feasibility) first — breaking
   one caps the score. Cite the source file/clause for each input value.
 - Write a skeleton deliverable at the correct path early, then refine it.
@@ -1933,6 +2403,9 @@ class Harness:
                                    "verifier": 30, "fix": 60}
         self.phase_usage = {}
         self.emit_stats = {}
+        self.last_spec = {}
+        self.correctness = {}
+        self.calc_calls = 0
         self.min_tool_calls = {"planner": 3, "worker": 15,
                                "verifier": 3, "fix": 5}
         # Free-tier mode: total cap <=18 attempts/task. Scale phase
@@ -1962,6 +2435,7 @@ class Harness:
     async def run_tool(self, name, args, ctx: TaskContext) -> str:
         try:
             if name == "calc":
+                self.calc_calls += 1
                 return json.dumps(calc(args["expression"],
                                        args.get("from_unit", ""),
                                        args.get("to_unit", "")))
@@ -1987,6 +2461,13 @@ class Harness:
                 return f"wrote {path} ok={r.get('ok')} size={r.get('size')}"
             if name == "emit_deliverables":
                 spec = args.get("spec") or {}
+                if self.last_spec:
+                    # Second emit = corrections only; merge so a thin
+                    # correction can never regress the rich first spec.
+                    spec = merge_spec(self.last_spec, spec)
+                correctness = correctness_report(spec)
+                self.correctness = correctness
+                self.last_spec = spec
                 wanted = [d.rsplit("/", 1)[-1] for d in ctx.deliverables
                           if not d.endswith("submission.zip")
                           and d.rsplit("/", 1)[-1] != "task.md"]
@@ -2019,16 +2500,26 @@ class Harness:
                     "output/_spec.json",
                     json.dumps(spec, indent=2).encode())
                 richness = spec_richness(spec, wanted)
+                # Richness alone is not enough: unverified/conflicting
+                # numbers force a corrections-only re-emit too.
+                richness = {**richness,
+                            "rich": richness["rich"]
+                            and correctness["ok"]}
                 self.emit_stats = richness
+                if not correctness["ok"]:
+                    nxt = ("CORRECTNESS ISSUES - re-emit ONLY "
+                           "corrections for: "
+                           + "; ".join(correctness["issues"]))
+                elif richness["rich"]:
+                    nxt = ("Spec rich + calc-verified; re-emit only "
+                           "if a value changes (corrections merge).")
+                else:
+                    nxt = ("SPEC TOO THIN. Keep computing, then "
+                           "re-emit corrections/additions fixing: "
+                           + "; ".join(richness["missing"]))
                 return json.dumps({
                     "emitted": report, "richness": richness,
-                    "next": ("Spec meets depth minimums; verify numbers, "
-                             "then re-emit once more with any improved "
-                             "values before finishing."
-                             if richness["rich"] else
-                             "SPEC TOO THIN. Keep computing, then "
-                             "re-emit a richer spec fixing: "
-                             + "; ".join(richness["missing"]))})
+                    "correctness": correctness, "next": nxt})
             if name in ("mcp_list", "mcp_call"):
                 return await self._mcp(name, args, ctx)
             return f"unknown tool {name}"
@@ -2189,9 +2680,11 @@ class Harness:
                     and tool_calls_made >= (first_emit_at or 0) + 9):
                 messages.append({"role": "user", "content":
                     "SECOND EMIT SOON: re-emit emit_deliverables with "
-                    "improved/richer spec (fix any richness missing "
-                    "items from the emit result) within your next 3 "
-                    "tool calls, then verify files."})
+                    "ONLY corrections/additions (changed key_results "
+                    "with expressions, fixed tables/sections; fix any "
+                    "richness/correctness issues from the emit result) "
+                    "within your next 3 tool calls - code merges over "
+                    "your first spec. Then verify files."})
         self.phase_usage[phase] = self.model.usage.calls - before
         return final
 
@@ -2285,7 +2778,8 @@ class Harness:
                 f"{template_hint}"
                 "SCHEDULE (hard): inventory + compute for at most 8 "
                 "tool calls, then call emit_deliverables with a rich "
-                "structured spec (key_results>=5 with units/sources, "
+                "structured spec (key_results>=5 with units/sources/"
+                "expressions/dimension_expr, "
                 "sections>=3, calculations>=5, assumptions>=3, one "
                 ">=5-row >=3-column table per spreadsheet deliverable "
                 "named by its exact file, drawing lines>=6/texts>=3 "
@@ -2318,13 +2812,21 @@ class Harness:
             for _ in range(2):
                 if ctx.remaining() < total * 0.06 or self.t.cancelled:
                     break
+                checklist = verifier_checklist(
+                    ctx.instruction, deliverables, ctx.templates)
                 verdict = await self.agent(
                     "verifier",
-                    BASE_RULES + "\nRole: VERIFIER (read-only, independent). Check "
-                    "deliverables exist at exact paths/formats, re-derive 3-5 key "
-                    "numbers with calc, check hard constraints/units. Reply PASS "
-                    "or a numbered issue list. Be strict; do not fix anything.",
+                    BASE_RULES + "\nRole: VERIFIER (read-only, independent). "
+                    "Walk the VERIFIER CHECKLIST item by item against the "
+                    "actual files: deliverables/formats, re-derive 3-5 key "
+                    "numbers with calc, units/dimensions, cross-file number "
+                    "consistency, template label semantics, hard "
+                    "constraints. Reply PASS only if every item passes, "
+                    "else a numbered issue list naming the failed items. "
+                    "Be strict; do not fix anything.",
                     f"Task:\n{ctx.instruction}\nPlan:\n{plan}\n"
+                    f"{checklist}\n"
+                    f"Deterministic correctness gate: {self.correctness}\n"
                     f"Worker summary:\n{summary}",
                     TOOLS_READONLY, ctx,
                     wrap_up_at=ctx.deadline - total * 0.10, min_tool_calls=self.min_tool_calls["verifier"])
@@ -2352,6 +2854,8 @@ class Harness:
                     f"in_tok={self.model.usage.input_tokens} "
                     f"out_tok={self.model.usage.output_tokens} "
                     f"emit_richness={self.emit_stats} "
+                    f"correctness={self.correctness} "
+                    f"calc_calls={self.calc_calls} "
                     f"elapsed_s={int(time.time()-ctx.started)} "
                     f"limit_s={ctx.limits.get('agent_timeout_sec')}]")
         return summary

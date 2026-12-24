@@ -360,3 +360,12 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   COMPLETENESS PASS first time, zip 26128B missing=[]. Format/
   packaging/template mechanics solved; content correctness is
   the remaining blocker. No batch (score=0 gate).
+
+- 2026-12-24 engineering correctness gate implemented (no eval run,
+  quota care): mandatory key_result expression recompute+auto-correct,
+  compound-unit/dimension checks, cross-file number consistency,
+  semantic template-label mapping, deterministic verifier checklist,
+  corrections-only second emit merge. Tests ALL PASS. Next: one wind
+  run flash-lite budget40 on fresh quota; check CORRECTNESS log
+  (verified/corrected/conflicts) + score; stronger model only if
+  correctness passes and score still 0.

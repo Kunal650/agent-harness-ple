@@ -321,7 +321,8 @@ RICH_SPEC = {
     "title": "Wind Diaphragm Shear",
     "summary": "x" * 100,
     "key_results": [{"name": f"R{i}", "value": i * 1.5, "unit": "kN",
-                     "source": "calc"} for i in range(5)],
+                     "source": "calc", "expression": f"{i} * 1.5",
+                     "dimension_expr": "kN"} for i in range(5)],
     "sections": [{"heading": f"S{i}", "body": "body text here"}
                  for i in range(3)],
     "calculations": [f"calc {i} = {i}" for i in range(5)],
@@ -621,6 +622,122 @@ def test_emit_uses_template_and_fallback():
         assert "Cover" in [s["name"] for s in sheets]
     asyncio.run(run())
 
+
+def test_correctness_gate():
+    from harness import (correctness_report, label_match_score,
+                         merge_spec, parse_unit, verifier_checklist)
+    # Compound units + dimensions
+    assert parse_unit("kN/m")[0] == {"M": 1, "T": -2}
+    assert parse_unit("kip/ft")[0] == {"M": 1, "T": -2}
+    assert parse_unit("kN*m")[0] == {"M": 1, "L": 2, "T": -2}
+    assert parse_unit("kip-ft")[0] == {"M": 1, "L": 2, "T": -2}
+    assert parse_unit("lb/ft2")[0] == {"M": 1, "L": -1, "T": -2}
+    assert parse_unit("furlongs/fortnight") is None
+    spec = {"key_results": [
+        {"name": "Diaphragm shear", "value": 999, "unit": "kip/ft",
+         "expression": "120 / 60", "dimension_expr": "kip / ft"},
+        {"name": "Collector force", "value": 45, "unit": "kip"},
+        {"name": "Bad dimension", "value": 10, "unit": "kip",
+         "expression": "10", "dimension_expr": "kip / ft"},
+        {"name": "Bad unit", "value": 1, "unit": "smoots",
+         "expression": "1"}],
+        "tables": [{"file": "lateral_schedule.xlsx", "sheet": "S",
+                    "columns": ["Item", "Value"],
+                    "rows": [["Diaphragm shear", 7.5]]}],
+        "template_cells": [{"file": "lateral_schedule.xlsx",
+                            "label": "Collector force", "value": 50}],
+        "calculations": ["Collector force = 45"]}
+    rep = correctness_report(spec)
+    # Wrong value corrected to calc result; unverified + dimension +
+    # unit + cross-file conflicts all flagged.
+    assert spec["key_results"][0]["value"] == 2.0, spec
+    assert rep["verified"] == 3 and rep["corrected"] == 1, rep
+    assert rep["unverified"] == 1, rep
+    assert rep["dimension_issues"] == 1, rep
+    assert rep["unit_issues"] == 1, rep
+    assert rep["conflicts"] >= 2, rep
+    assert not rep["ok"] and rep["issues"], rep
+    # Semantic label mapping
+    assert label_match_score("drag strut force",
+                             "Collector Force (kips)") >= 0.5
+    assert label_match_score("diaphragm shear",
+                             "Unit Shear (kips/ft)") >= 0.5
+    assert label_match_score("collector force",
+                             "Roof elevation") == 0.0
+    # Corrections-only merge preserves omitted rich parts
+    base = {"title": "T", "summary": "s" * 90,
+            "key_results": [{"name": "A", "value": 1, "unit": "kip",
+                             "expression": "1"},
+                            {"name": "B", "value": 2, "unit": "kip",
+                             "expression": "2"}],
+            "sections": [{"heading": "Method", "body": "old"}],
+            "calculations": ["A = 1"]}
+    merged = merge_spec(base, {
+        "key_results": [{"name": "A", "value": 3, "unit": "kip",
+                         "expression": "1 + 2"}],
+        "sections": [{"heading": "Method", "body": "new"}]})
+    assert [k["value"] for k in merged["key_results"]] == [3, 2]
+    assert merged["sections"][0]["body"] == "new"
+    assert merged["summary"] == "s" * 90
+    assert correctness_report(merged)["ok"]
+    # Verifier checklist from instruction + deliverables + templates
+    chk = verifier_checklist(
+        "Shear must not exceed capacity. Write output/submission.zip "
+        "with lateral_schedule.xlsx.",
+        ["output/submission.zip", "lateral_schedule.xlsx"],
+        {"lateral_schedule.xlsx": "input/lateral_schedule.xlsx"})
+    assert "VERIFIER CHECKLIST" in chk
+    assert "lateral_schedule.xlsx" in chk
+    assert "must not exceed" in chk
+    assert "cross-check" in chk
+
+
+def test_semantic_template_fill_and_corrections_emit():
+    from harness import fill_xlsx_template, make_xlsx, _xlsx_parts
+    template = make_xlsx({"Lateral": [
+        ["Line", "Unit Shear (kips/ft)", "Collector Force (kips)"],
+        ["L0", "", ""], ["L1", "", ""]]})
+    spec = {"tables": [{"file": "lateral_schedule.xlsx",
+                        "sheet": "Lateral",
+                        "columns": ["Line", "Diaphragm shear",
+                                    "Drag strut force"],
+                        "rows": [["L0", 2.0, 45], ["L1", 2.5, 50]]}],
+            "key_results": []}
+    out = fill_xlsx_template(template, spec, "lateral_schedule.xlsx")
+    _p, sheets = _xlsx_parts(out)
+    cells = sheets[0]["cells"]
+    # Semantic headers mapped: shear->col1, drag strut->collector col2
+    assert cells[(1, 1)]["value"] == 2.0, cells
+    assert cells[(2, 1)]["value"] == 45.0, cells
+    assert cells[(2, 2)]["value"] == 50.0, cells
+
+    async def run():
+        ev = FakeEvaluator()
+        transport = Transport(ev.send, ev.recv)
+        await transport.start()
+        harness = Harness(transport, scripted_model())
+        ctx = TaskContext(instruction="wind task",
+                          limits={"agent_timeout_sec": 3600})
+        ctx.deliverables = ["output/submission.zip"] + WANTED5
+        first = json.loads(await harness.run_tool(
+            "emit_deliverables", {"spec": RICH_SPEC}, ctx))
+        assert first["correctness"]["ok"], first
+        assert first["correctness"]["verified"] == 5, first
+        # Thin corrections-only second emit must not regress spec.
+        second = json.loads(await harness.run_tool(
+            "emit_deliverables",
+            {"spec": {"key_results": [
+                {"name": "R1", "value": 999, "unit": "kN",
+                 "expression": "3 * 1.5", "dimension_expr": "kN"}]}},
+            ctx))
+        assert second["correctness"]["corrected"] == 1, second
+        saved = json.loads(ev.files["output/_spec.json"])
+        assert len(saved["key_results"]) == 5, saved
+        assert saved["key_results"][1]["value"] == 4.5, saved
+        assert saved["summary"] == RICH_SPEC["summary"], saved
+    asyncio.run(run())
+
+
 if __name__ == "__main__":
     test_calc(); test_extract_deliverables(); test_full_solve_protocol()
     test_model_retry_strips_params_on_400()
@@ -636,4 +753,6 @@ if __name__ == "__main__":
     test_template_dxf_edge_cases()
     test_discover_and_package_template()
     test_emit_uses_template_and_fallback()
+    test_correctness_gate()
+    test_semantic_template_fill_and_corrections_emit()
     print("ALL TESTS PASS")

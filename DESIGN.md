@@ -423,3 +423,44 @@ Fallback 27 Dec unchanged.
 - No batch (score=0 gate). Mechanics now complete end-to-end;
   remaining blocker is engineering CONTENT correctness vs checks
   (values/columns/labels), not format/packaging/template.
+
+## Engineering correctness gate (2026-12-24, no eval run)
+- Context: run 51516613922 COMPLETENESS PASS, zip 26128B, score 0.
+  Mechanics/template/packaging solved; content correctness is the
+  blocker. No run with this change (quota care); next run fresh quota.
+- Mandatory calc verification: every key_result must carry
+  `expression` (arithmetic over cited inputs) + unit +
+  `dimension_expr`. correctness_report() recomputes via safe AST
+  eval on emit and in packaging (CORRECTNESS log line, counts only);
+  values disagreeing >0.5% are auto-corrected to the computed value
+  before file generation; missing/bad expression = unverified and
+  blocks the richness gate, forcing a corrections re-emit.
+- Unit/dimension checks: parse_unit() compound units (kN/m, kip/ft,
+  kN*m, kip-ft, lb/ft2, m3/s, in^2) -> dimension vectors; unknown
+  unit or dimension_expr != result unit flagged. lb treated as lbf
+  (engineering psf/line-load convention).
+- Cross-file consistency: spec_consistency() flags same named number
+  disagreeing across key_results / table rows / template_cells /
+  calculations lines, so xlsx/md/pdf/dxf cannot contradict each other.
+- Template label semantics: synonym/abbreviation label matching
+  (collector=drag strut, diaphragm=deck, governing=max, shear=
+  lateral...) in label-cell lookup, sheet pick and header mapping,
+  threshold 0.5 to avoid wrong fills.
+- Verifier checklist: deterministic verifier_checklist() from
+  instruction (deliverables, templates, must/limit requirements)
+  + calc/unit/cross-file/semantic items; verifier prompt requires
+  PASS only if every item passes; deterministic correctness summary
+  injected into verifier context.
+- Second emit = corrections only: merge_spec() merges delta over
+  first spec (key_results/sections/tables/template_cells by
+  identity); omitted parts preserved, thin correction cannot regress.
+- Tests ALL PASS incl. correctness gate (correction, unverified,
+  dimension/unit, conflicts), semantic template fill, corrections
+  merge emit, checklist; packaging CORRECTNESS line verified locally.
+- Next run plan (fresh quota, original key only): ONE wind run
+  gemini-3.5-flash-lite call_budget=40; success signals =
+  CORRECTNESS ok=True verified>=5 conflicts=0 in packaging log and
+  first score >0. If correctness passes but score stays 0, content
+  depth/model strength is next: one stronger-model run
+  (gemini-3.8-flash, budget <=18, quota-aware) rather than more
+  mechanics. Batch only if score >0.
