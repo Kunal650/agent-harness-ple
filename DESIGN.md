@@ -592,3 +592,28 @@ Fallback 27 Dec unchanged.
   may simply not reach. Next lever is model strength (stronger
   flash retry fresh quota/lower demand) or input-traceability
   prompting, not more gates.
+
+## Input traceability gate + stronger retry 51530729497 (2026-12-24)
+- Fix af381ba: run 51528897532 passed every deterministic gate
+  (verified=5, richness rich, completeness PASS) yet scored 0 -
+  expressions recomputed but INPUTS were not traceable. Now
+  richness requires >=5 key_results_traceable: source citing
+  exact input file + locator read from (sheet/cell/label/clause/
+  page), method naming formula/clause, no assumed constants;
+  plus >=3 template_cells_exact (file+sheet+cell|label) when a
+  spreadsheet is wanted. Prompts/tool/verifier updated: read
+  every input/template before first emit. Tests ALL PASS incl.
+  test_input_traceability_gate.
+- Run 51530729497 wind gemini-3.8-flash budget18 original
+  first-account key only: job success 29m38s, models+chat probe
+  HTTP 200 (probe ~5m47s), score STILL 0.0 status ok,
+  seconds=1168. Model call HTTP 429 quota exceeded after
+  retries (stronger flash free quota already burned by earlier
+  same-day stronger run); traj tool_calls=2 emit=0, spec empty,
+  CORRECTNESS ok=False verified=0, SPEC_RICHNESS rich=False
+  (traceable 0, template_cells_exact 0). Zip 21504B packaged
+  deterministically from templates. Traceability gate NOT
+  exercised - serving/quota, not gate failure.
+- No retry (429; do not burn). Next: fresh-quota stronger flash
+  budget<=18 OR flash-lite budget40 (traceability gate now
+  forces cited inputs on the model that actually emits).

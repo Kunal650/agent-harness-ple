@@ -403,3 +403,11 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   tiny586), md 5285B (was 271), zip 24867B exactly 5 files.
   Depth/template/packaging mechanics solved; value correctness
   vs checks remains. No batch (score=0 gate).
+- 2026-12-24 input traceability gate af381ba + stronger retry
+  51530729497 (wind gemini-3.8-flash budget18 original key):
+  score 0.0, job 29m38s, probe HTTP 200, then HTTP 429 quota
+  exceeded (same-day stronger quota already used), emit=0,
+  verified=0, richness rich=False traceable=0. Gate requires
+  >=5 key_results with source file+locator + method, >=3 exact
+  template_cells; not exercised due quota. No retry. Next
+  fresh quota stronger flash or flash-lite budget40.
