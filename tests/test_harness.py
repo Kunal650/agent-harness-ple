@@ -857,6 +857,40 @@ def test_emit_hard_block_and_template_fallback():
         del os.environ["HARNESS_CALL_BUDGET"]
 
 
+def test_package_zip_whitelist_no_sweep():
+    # Run 51520878698: fallback extension sweep leaked extra files
+    # into a 2.69MB zip. Zip must contain ONLY exact deliverables.
+    import subprocess
+    import tempfile
+    import time
+    import zipfile
+    with tempfile.TemporaryDirectory() as td:
+        # No wanted files at all -> fallback sweep finds fresh
+        # deliverable-extension extras; repair generates wanted.
+        for name in ["extra1.xlsx", "extra2.pdf", "notes_big.md",
+                     "drawing_copy.dxf", "random.xlsx"]:
+            with open(os.path.join(td, name), "wb") as f:
+                f.write(b"x" * 5000)
+        dels = ["output/submission.zip"] + WANTED5
+        script = package_script(dels, time.time() - 60, td)
+        r = subprocess.run(["bash", "-c", script], cwd=td,
+                           capture_output=True, text=True)
+        assert "EXTRA_DROPPED" in r.stdout, r.stdout + r.stderr
+        assert "PACKAGED" in r.stdout and "missing= []" in r.stdout
+        with zipfile.ZipFile(os.path.join(
+                td, "output", "submission.zip")) as z:
+            assert sorted(z.namelist()) == sorted(WANTED5), z.namelist()
+        # Extras alongside real wanted files also stay out.
+        with open(os.path.join(td, "output", "_spec.json"), "w") as f:
+            json.dump(MOCK_SPEC, f)
+        r2 = subprocess.run(["bash", "-c", script], cwd=td,
+                            capture_output=True, text=True)
+        assert "PACKAGED" in r2.stdout, r2.stdout + r2.stderr
+        with zipfile.ZipFile(os.path.join(
+                td, "output", "submission.zip")) as z:
+            assert sorted(z.namelist()) == sorted(WANTED5), z.namelist()
+
+
 if __name__ == "__main__":
     test_calc(); test_extract_deliverables(); test_full_solve_protocol()
     test_model_retry_strips_params_on_400()
@@ -875,4 +909,5 @@ if __name__ == "__main__":
     test_correctness_gate()
     test_semantic_template_fill_and_corrections_emit()
     test_emit_hard_block_and_template_fallback()
+    test_package_zip_whitelist_no_sweep()
     print("ALL TESTS PASS")

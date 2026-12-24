@@ -2065,6 +2065,14 @@ def package_script(deliverables: list[str], started: float,
         "                    found[f]=(p,st.st_mtime,st.st_size)\n"
         + repair +
         "gate_bad=[]\nfor name in wanted:\n    if name not in found: gate_bad.append(name+':missing'); continue\n    try:\n        data=open(found[name][0],'rb').read()\n        ok,reason=validate_deliverable(name,data)\n        ext=os.path.splitext(name)[1].lower()\n        if not ok: gate_bad.append(name+':'+reason)\n        elif len(data)<tiny.get(ext,0):\n            gate_bad.append(name+':tiny'+str(len(data)))\n    except OSError as e: gate_bad.append(name+':'+str(e))\nprint('COMPLETENESS','PASS' if not gate_bad else 'FAIL','bad=',gate_bad,'sizes=',{n:found[n][2] if n in found else 0 for n in wanted})\n"
+        # Whitelist: the fallback extension sweep (and any other
+        # discovery path) must never leak extra files into the zip
+        # (run 51520878698 swept extras -> 2.69MB zip). Only the
+        # exact wanted deliverables are staged/zipped; _spec.json
+        # stays out too (grader expects exact internal names).
+        "_extra=[n for n in found if n not in wanted]\n"
+        "if _extra: print('EXTRA_DROPPED count=',len(_extra))\n"
+        "found={n:found[n] for n in wanted if n in found}\n"
         "out_dirs=[]\n"
         "for d in CFG.get('zip_dirs',[])+['output',\n"
         "        os.path.join(CFG['workdir'],'output')\n"
@@ -2076,7 +2084,8 @@ def package_script(deliverables: list[str], started: float,
         "    for out in out_dirs:\n"
         "        os.makedirs(out,exist_ok=True)\n"
         "        staged=[]\n"
-        "        for name in sorted(found):\n"
+        "        for name in wanted:\n"
+        "            if name not in found: continue\n"
         "            dst=os.path.join(out,name)\n"
         "            if os.path.abspath(found[name][0])!=os.path.abspath(dst):\n"
         "                shutil.copyfile(found[name][0],dst)\n"
