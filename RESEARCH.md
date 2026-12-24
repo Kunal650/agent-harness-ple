@@ -426,3 +426,13 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   Tests ALL PASS. Writeup pack writeup/WRITEUP.md 1,180 words +
   3 figures + cover + checklist. Kit validate PASS Neon (pinned
   5cf736f); kit artifacts REFUSED 0/29 (no artifacts/ yet).
+- 2026-12-24 artifacts-export run 51539474796 (wind budget40
+  flash-lite original key, export_artifacts=true): score 0.0,
+  emit_calls=10, COMPLETENESS PASS zip 24917B. eval/run.py exported
+  artifacts/; trajectory.json removed pre-upload (optional/never
+  graded/prompts), secret scan clean, kit artifacts review
+  1 of 29 usable, 28 missing (warning not refused). Committed
+  manifest+final_message+submission.zip; manifest model_api
+  openai-compatible/gemini-3.5-flash-lite (documented personal
+  model per Kaggle overview/staff; declared submission stays Neon).
+  Layout hidden files dropped by upload default, workflow fixed.

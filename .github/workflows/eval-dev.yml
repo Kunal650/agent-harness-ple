@@ -304,6 +304,9 @@ jobs:
           path: /tmp/artifacts-export/
           retention-days: 1
           if-no-files-found: error
+          # kit layout files artifacts/.gitignore + .gitattributes are
+          # hidden files; without this they are silently dropped.
+          include-hidden-files: true
       - name: Disk check
         if: always()
         run: df -h / | tail -1

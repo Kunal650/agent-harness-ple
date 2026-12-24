@@ -119,9 +119,11 @@ verifier/fix reserved — rather than longer single contexts.
 ## Limitations & Reproducibility
 
 Dev scores are zero, cross-model score evidence is missing, and
-`artifacts/` from a full dev run does not yet exist — attempts were
-single-task, budget-capped and quota-limited, so Stage 1 evidence is
-weaker than the design. Remaining risk is engineering value correctness
+committed `artifacts/` cover only 1 of 29 dev tasks
+(`wind-diaphragm-shear`, exported by `eval/run.py` on the personal
+flash-lite model above; `kit artifacts` review: 1 usable, 28 missing,
+trajectory omitted) — attempts were single-task, budget-capped and
+quota-limited, so Stage 1 evidence is weaker than the design. Remaining risk is engineering value correctness
 against hidden checks, which only the declared model can settle. The
 repository contains `submission.yaml` (Neon), `serve.py`, `harness.py`,
 key-free tests covering protocol, generators, templates, gates and

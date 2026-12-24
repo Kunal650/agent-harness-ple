@@ -666,3 +666,27 @@ Fallback 27 Dec unchanged.
   none. Kit artifacts REFUSED: 0/29 dev tasks, no artifacts/ folder
   - honest blocker, needs an artifacts-exporting dev run before
   submit; no placeholder artifacts fabricated. Nothing submitted.
+
+## Artifacts-export run 51539474796 (2026-12-24)
+- eval-dev gained export_artifacts input: eval/run.py without
+  --no-export writes artifacts/ into the entry copy; sanitize step
+  deletes trajectory.json (optional, never graded, holds prompts),
+  secret-pattern scan, in-job `kit artifacts` review, uploads only
+  sanitized artifacts/ (1-day retention) for commit. Root .gitignore
+  no longer ignores artifacts/ (kit refuses that).
+- Run: wind-diaphragm-shear budget40 gemini-3.5-flash-lite original
+  first-account key only, job success ~9m, score STILL 0.0.
+  phase planner3/worker25/verifier4, model_calls=37 budget
+  exhausted, emit_calls=10, COMPLETENESS PASS, zip 24917B exactly
+  5 files. SPEC_RICHNESS rich=False this run (depth short) yet
+  completeness passed via packaging.
+- Kit review in-job: artifacts/ 1 of 29 dev tasks usable, 28
+  missing (warning, NOT refused; was REFUSED 0/29 before).
+  Committed artifacts/: manifest.json (model_api
+  openai-compatible/gemini-3.5-flash-lite, documented personal
+  model), wind final_message.md 1059B, submission.zip 24917B.
+  No trajectory committed. Upload dropped kit layout hidden files
+  (.gitignore/.gitattributes); workflow fixed include-hidden-files
+  for next export. Next: more dev tasks exported the same way
+  (subset runs merge into artifacts/), stronger flash fresh quota,
+  kit-real re-run on committed repo, Kunal submit target 4 Jan.

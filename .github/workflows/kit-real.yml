@@ -36,6 +36,11 @@ jobs:
         run: |
           uv run python -m kit validate "$GITHUB_WORKSPACE"
           uv run python -m kit models
+      - name: Kit artifacts review (real entry, committed artifacts/)
+        working-directory: /tmp/ple-kit
+        run: |
+          uv run python -m kit artifacts "$GITHUB_WORKSPACE" || \
+            echo "kit artifacts exit=$? (see review above)"
       - name: Kit build (real entry, Docker)
         working-directory: /tmp/ple-kit
         run: uv run python -m kit build "$GITHUB_WORKSPACE" --work /tmp/kitwork-build

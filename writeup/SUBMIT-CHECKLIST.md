@@ -24,14 +24,21 @@ himself. Target 4 Jan 2027, hard deadline 6 Jan 2027 05:29 IST.
 
 ## Blockers / before submit
 
-- [ ] **artifacts/ missing** — kit artifacts check 2026-12-24:
-      REFUSED, 0 of 29 dev tasks usable, 29 missing. Needs a dev run
-      that exports artifacts (`eval/run.py` writes artifacts/), then
-      commit unpacked artifacts/ (<=512 MiB, <=10,000 files, no
-      LFS/symlinks). Do not fabricate placeholder artifacts.
+- [x] **artifacts/ exported + committed (1 of 29 tasks)** — run
+      51539474796 (2026-12-24, wind-diaphragm-shear, budget40,
+      gemini-3.5-flash-lite personal key, score 0.0): eval/run.py
+      export, trajectory.json removed before upload (optional, never
+      graded, holds prompts), secret scan clean, in-job kit review
+      "1 of 29 dev tasks usable, 28 missing" (warning, not refused).
+      Committed: manifest.json + final_message.md + submission.zip
+      24,917B. Kit layout files (.gitignore/.gitattributes) were
+      dropped by upload-artifact hidden-file default in this run;
+      workflow fixed (include-hidden-files) for the next export,
+      which should also add more dev tasks (each missing task = 0).
 - [ ] Full `kit check` on final commit (needs Docker + model proxy;
-      last full pass was kit-real mock run 50993317764). Re-run after
-      artifacts exist; ready=false until artifacts present.
+      kit-real mock workflow re-run after artifacts commit).
+      ready=false expected: local copy declares mock model and
+      artifacts cover 1/29 with personal-model manifest.
 - [ ] Final commit SHA (40-char) + repo URL into Kaggle Project Links
       at submit time — SHA must match the reviewed final commit, so
       record it after the last push, not before.

@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+  "created": "2026-12-24T07:58:46Z",
+  "harness": {
+    "name": "dost-engineering-harness",
+    "model_api": "openai-compatible/gemini-3.5-flash-lite",
+    "tree": "557845c966adb230ab63efd3d4a9586531605757508dbe3eb0fb1fe78ae29503",
+    "files": {
+      ".github/workflows/dev-smoke.yml": "100644 8063c808b54273f849c383ed8ac59fd66df5fb56",
+      ".github/workflows/eval-dev.yml": "100644 86b0ca4bb8b05a4c24f48214f191c57088e7108b",
+      ".github/workflows/kit-check.yml": "100644 538a97d7d5e2e22bd0c0fd358e5a7e78049f53d8",
+      ".github/workflows/kit-real.yml": "100644 a542d8e8b14d830f4ed54e8c7e7cdce5cb2ab90f",
+      ".gitignore": "100644 0b00dbc97021b8fc9d1e4896cd147612bf241178",
+      "DESIGN.md": "100644 6af69bd21061adfd7941ea106c45f96d6ff3a080",
+      "KUNAL-STEPS.md": "100644 db8dbf64f0878862d924ae59e418903250416d52",
+      "LICENSE": "100644 d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "README.md": "100644 fc6363be1b611d2e876c6326d98d2fa7ba3eca37",
+      "RESEARCH.md": "100644 10b4eb98e39599acf3d54f4c88e09b8d6d9819c8",
+      "ci/Dockerfile.serve": "100644 dbe9a54d34305a4fe8bd05670bb5d590b9f1aa2a",
+      "ci/mock_evaluator.py": "100644 d0406c5248dcd265cf1b8c70382924ba4601369d",
+      "ci/mock_model.py": "100644 81bf3c09705ab3220451c6938823f78b332c8c16",
+      "harness.py": "100644 feedb5296dcd37b13b87abad4f2e0a9b070371db",
+      "notebook/model_hosting_kaggle.ipynb": "100644 c1f5232d196f8a305beb60a1c6729e424ef2202d",
+      "notebook/model_hosting_kaggle.py": "100644 319d3b7c85b25c7852671e13a8f013fe9145bdfd",
+      "requirements.txt": "100644 7bc03d775075fc452cc88d8aa6292087dd8eec65",
+      "serve.py": "100644 4c55e13b9f0875cb1d63a21810ffa85647287429",
+      "submission.yaml": "100644 d3aea0688993a3cf8316aa8c8422f7b08f6a02df",
+      "tests/test_harness.py": "100644 b4b50b7cb46383d055c41c1871ec012e45b2c107",
+      "writeup/SUBMIT-CHECKLIST.md": "100644 49c63466144eb25cb2e907ff79bfd829f1c3a805",
+      "writeup/WRITEUP.md": "100644 6f36039876bcd249716f083dea080753e4eaaf45",
+      "writeup/cover.png": "100644 83d5cf6738b8be83ceb5f8fa97e79ee506c0ed2a",
+      "writeup/figures/fig1-architecture.png": "100644 1edd2e23d32293e7cf7c4f781047f430418d8e4f",
+      "writeup/figures/fig2-score-vs-cost.png": "100644 fe8ea2eb6bba77b7a320f6a7d163c91895f844ab",
+      "writeup/figures/fig3-failure-breakdown.png": "100644 6dcdce9c6fba4f2c258c5d197755d7b7c3534c7d",
+      "writeup/make_figures.py": "100644 fe94723e9d8f26297a726759fe6887ee4deb4e8f"
+    },
+    "commit": "69b7ccd7fdc90e67206bd2fda43012010844fb62",
+    "dirty": false
+  },
+  "tasks": {
+    "wind-diaphragm-shear": {
+      "run": "eval-out",
+      "trial": "wind-diaphragm-shear__kUnRwWQ",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "557845c966adb230ab63efd3d4a9586531605757508dbe3eb0fb1fe78ae29503",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "filesystem/final_batch4__structural_task5_wind_diaphragm_shear__blind/output/submission.zip": "b3b287e59de191edacb2c455223bf88d72c9549c"
+      },
+      "final_message": "691b61136ce1651072926a21383af52aa77fa194",
+      "deleted": [],
+      "skipped": []
+    }
+  }
+}
