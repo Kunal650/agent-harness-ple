@@ -690,3 +690,16 @@ Fallback 27 Dec unchanged.
   for next export. Next: more dev tasks exported the same way
   (subset runs merge into artifacts/), stronger flash fresh quota,
   kit-real re-run on committed repo, Kunal submit target 4 Jan.
+
+## Artifacts export x2 (2026-12-24)
+- mv-conveyance-study (electrical, checks) run 51543010331 budget40
+  flash-lite original key: score 0.0, emit_calls=7, model_calls=38,
+  SPEC_RICHNESS rich=True (16 traceable key_results), COMPLETENESS
+  PASS, zip 21702B. In-job kit artifacts 2/29 usable.
+- cooling-water-flush-plan (mechanical, checks) run 51545061507
+  budget40 flash-lite: score 0.0, emit_calls=7, model_calls=36,
+  zip 2838B (thin), some HTTP 429 retries late. In-job 2/29
+  (entry had wind+cooling; mv not yet committed).
+- Merged both sanitized exports + manifest union (3 tasks),
+  trajectory absent, secret scan clean, layout hidden files restored.
+  Artifacts now 3/29 usable expected; kit-real verify on commit.

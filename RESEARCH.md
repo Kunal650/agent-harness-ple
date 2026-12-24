@@ -436,3 +436,8 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   openai-compatible/gemini-3.5-flash-lite (documented personal
   model per Kaggle overview/staff; declared submission stays Neon).
   Layout hidden files dropped by upload default, workflow fixed.
+- 2026-12-24 artifacts export x2: mv-conveyance-study run
+  51543010331 score 0.0 completeness PASS zip21702B emit7;
+  cooling-water-flush-plan run 51545061507 score 0.0 zip2838B
+  emit7, late 429 retries. Merged sanitized artifacts+manifest
+  union = 3/29 dev tasks (wind+mv+cooling), no trajectory/secrets.

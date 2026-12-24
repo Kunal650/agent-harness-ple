@@ -119,7 +119,7 @@ verifier/fix reserved — rather than longer single contexts.
 ## Limitations & Reproducibility
 
 Dev scores are zero, cross-model score evidence is missing, and
-committed `artifacts/` cover only 1 of 29 dev tasks
+committed `artifacts/` cover only 3 of 29 dev tasks
 (`wind-diaphragm-shear`, exported by `eval/run.py` on the personal
 flash-lite model above; `kit artifacts` review: 1 usable, 28 missing,
 trajectory omitted) — attempts were single-task, budget-capped and
