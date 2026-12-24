@@ -402,3 +402,24 @@ Fallback 27 Dec unchanged.
   ValueError (preserve 36KB template entities; generic tiny dxf likely
   fails drawing checks), then one fresh-quota wind run budget<=40.
   Do not burn more quota same-day without that code change + tests.
+
+## DXF template-fill fix + run 51516613922 (2026-12-24)
+- Fix 179da8f: fill_dxf_template no longer raises on empty/
+  unmappable spec drawing (run 51514254370 TEMPLATE_FAIL ->
+  tiny193B generic dxf). Now: robust _dxf_pairs resync (blank
+  lines/CRLF/stray lines), tolerant spec parsing (dict/list/
+  numeric-string lines+texts, list replace pairs, top-level
+  aliases), empty drawing -> template preserved + title/key-result
+  TEXT stamped below existing text, no spec -> template verbatim,
+  fill_from_template falls back to valid template verbatim,
+  CRLF-tolerant dxf validation. Edge tests added; ALL PASS.
+- Run 51516613922 wind budget40 flash-lite original key: job
+  success 7m23s, phase_calls planner3/worker20/verifier4/fix6,
+  model_calls=40 budget exhausted, in_tok=347137 out_tok=14186,
+  traj tool_calls=63 write_file=18 emit=0. Score STILL 0.0.
+- DXF live-fixed: diaphragm_plan.dxf 34350B VALID (template
+  preserved, was 193B), all 5 files VALID, COMPLETENESS PASS
+  (first time), zip grader-visible 26128B missing=[] (was 17651B).
+- No batch (score=0 gate). Mechanics now complete end-to-end;
+  remaining blocker is engineering CONTENT correctness vs checks
+  (values/columns/labels), not format/packaging/template.

@@ -353,3 +353,10 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   17651B all 5 files missing=[] (vs 7238B pre-template). Zip
   completeness solved; DXF template-fill bug is next lever. No batch
   (score=0 gate).
+- 2026-12-24 DXF fix run 51516613922 (fix 179da8f, wind budget40
+  flash-lite original key): score 0.0, model_calls=40,
+  in_tok=347137 out_tok=14186, job 7m23s. DXF template preserved
+  34350B VALID (was tiny193B TEMPLATE_FAIL), all 5 VALID,
+  COMPLETENESS PASS first time, zip 26128B missing=[]. Format/
+  packaging/template mechanics solved; content correctness is
+  the remaining blocker. No batch (score=0 gate).
