@@ -617,3 +617,26 @@ Fallback 27 Dec unchanged.
 - No retry (429; do not burn). Next: fresh-quota stronger flash
   budget<=18 OR flash-lite budget40 (traceability gate now
   forces cited inputs on the model that actually emits).
+
+## Flash-lite traceability run 51535673176 (2026-12-24)
+- Run wind budget40 gemini-3.5-flash-lite original first-account
+  key only (secret updated_at unchanged 2026-12-22T14:21:25Z):
+  job success 9m5s, models+chat probe HTTP 200, score STILL
+  0.0 status ok, seconds=260. phase_calls planner3/worker20/
+  verifier4/fix6, model_calls=40 budget exhausted,
+  in_tok=365128 out_tok=35892, emit_calls=4 blocked_writes=0.
+- Traceability gate live-exercised and passed structurally:
+  SPEC_RICHNESS rich=True, key_results=5,
+  key_results_traceable=5, template_cells_exact=4,
+  key_results_with_expression=5, rich_sections=3,
+  section_chars=1423, rich_calculations=7.
+- CORRECTNESS ok=False verified=5 corrected=0 unverified=0
+  unit_issues=0 dimension_issues=0 conflicts=1: expressions
+  recompute and inputs are cited, but one cross-file number
+  conflict remains. COMPLETENESS PASS, all 5 VALID, sizes
+  xlsx 9791/5390, dxf 33911, pdf 8576, md 6643, zip 25679B
+  exactly 5 files missing=[].
+- No batch (score=0 gate). Remaining blocker is engineering
+  value/method correctness vs task checks plus resolving the
+  single cross-file conflict before finish; traceability alone
+  does not make cited inputs/method right.

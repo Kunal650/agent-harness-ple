@@ -411,3 +411,10 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   >=5 key_results with source file+locator + method, >=3 exact
   template_cells; not exercised due quota. No retry. Next
   fresh quota stronger flash or flash-lite budget40.
+- 2026-12-24 flash-lite traceability run 51535673176 (wind
+  budget40 original key): score 0.0, job 9m5s, probe HTTP 200,
+  emit_calls=4, model_calls=40 budget exhausted. SPEC_RICHNESS
+  rich=True traceable=5/5 template_cells_exact=4; CORRECTNESS
+  ok=False verified=5 conflicts=1; COMPLETENESS PASS zip
+  25679B exactly 5 files. Gate exercised; value/method
+  correctness + one cross-file conflict remain. No batch.
