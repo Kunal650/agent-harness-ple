@@ -418,3 +418,11 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   ok=False verified=5 conflicts=1; COMPLETENESS PASS zip
   25679B exactly 5 files. Gate exercised; value/method
   correctness + one cross-file conflict remain. No batch.
+- 2026-12-24 conflict gate hardening + writeup pack (no eval run):
+  merge_spec calculations replace-by-label (union merge made
+  conflicts=1 unfixable in run 51535673176); conflict blocks finish,
+  forces corrections emit, overrides verifier PASS; packaging
+  resolve_conflicts canonises to verified key_result + regenerates.
+  Tests ALL PASS. Writeup pack writeup/WRITEUP.md 1,180 words +
+  3 figures + cover + checklist. Kit validate PASS Neon (pinned
+  5cf736f); kit artifacts REFUSED 0/29 (no artifacts/ yet).

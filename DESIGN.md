@@ -640,3 +640,29 @@ Fallback 27 Dec unchanged.
   value/method correctness vs task checks plus resolving the
   single cross-file conflict before finish; traceability alone
   does not make cited inputs/method right.
+
+## Conflict gate hardening + writeup pack (2026-12-24, no eval run)
+- Context: traceability run 51535673176 conflicts=1 survived 4 emits
+  to packaging. Root cause found: merge_spec unioned calculation
+  lines, so a corrections line was appended beside the conflicting
+  line it meant to fix and could never clear the conflict.
+- Fix: merge_spec calculations replace by left-hand-side label;
+  conflict rejects emit with canonical-value instruction, forces
+  corrections emit immediately (no 3-call grace), blocks finish
+  regardless of nudge cap, and deterministic conflicts override a
+  verifier PASS into a fix round. Packaging last resort:
+  resolve_conflicts() canonises table/template_cells/calculation
+  values to the expression-verified key_result (unverified results
+  never canonised), logs CONFLICTS_RESOLVED count only, and
+  regenerates non-template files so no file keeps the losing
+  number. Tests ALL PASS incl. emit reject->corrections accept and
+  packaging end-to-end (resolved=2, conflicts=0, md regenerated).
+- Writeup pack in writeup/: WRITEUP.md final 1,180 words (rubric
+  sections), fig1 architecture / fig2 score-vs-cost / fig3 failure
+  breakdown + cover.png, reproducible make_figures.py (sanitized
+  aggregates only), SUBMIT-CHECKLIST.md.
+- Kit validate PASS Neon (pinned kit 5cf736f, local, no Docker):
+  ok dost-engineering-harness google-cloud/gemini-4-neon egress
+  none. Kit artifacts REFUSED: 0/29 dev tasks, no artifacts/ folder
+  - honest blocker, needs an artifacts-exporting dev run before
+  submit; no placeholder artifacts fabricated. Nothing submitted.

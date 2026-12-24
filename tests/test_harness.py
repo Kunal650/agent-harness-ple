@@ -1047,6 +1047,106 @@ def test_input_traceability_gate():
     assert r["counts"]["template_cells_exact"] == 3, r
 
 
+def test_conflict_gate_and_packaging_resolve():
+    """Run 51535673176: conflicts=1 survived 4 emits to packaging.
+    Conflict must reject the emit + force corrections; corrections
+    merge must REPLACE a conflicting calculation line (was union);
+    packaging auto-resolves to the canonical verified key_result
+    and regenerates files that carried the losing number."""
+    import copy
+    import subprocess
+    import tempfile
+    import time
+    import zipfile
+    from harness import (correctness_report, merge_spec,
+                         resolve_conflicts, spec_consistency)
+    # Resolver: table/template/calculation rewritten to canonical
+    # expression-verified key_result; unverified kr never canonised.
+    spec = {"key_results": [
+                {"name": "Collector force", "value": 999, "unit": "kip",
+                 "expression": "30 * 1.5", "dimension_expr": "kip"},
+                {"name": "Assumed load", "value": 10, "unit": "kip"}],
+            "tables": [{"file": "lateral_schedule.xlsx", "sheet": "S",
+                        "columns": ["Item", "Value"],
+                        "rows": [["Collector force", 7.5],
+                                 ["Assumed load", 99]]}],
+            "template_cells": [{"file": "lateral_schedule.xlsx",
+                                "label": "Collector force",
+                                "value": 50}],
+            "calculations": ["Collector force = 123 kip governing"]}
+    assert correctness_report(spec)["conflicts"] >= 3
+    resolved = resolve_conflicts(spec)
+    assert len(resolved) == 3, resolved
+    assert spec["key_results"][0]["value"] == 45.0  # canonical
+    assert spec["tables"][0]["rows"][0][1] == 45.0
+    assert spec["template_cells"][0]["value"] == 45.0
+    assert spec["calculations"][0] == \
+        "Collector force = 45 kip governing"
+    # Only the unverified-kr conflict remains, still reported.
+    rest = spec_consistency(spec)
+    assert len(rest) == 1 and "Assumed load" in rest[0], rest
+    # Corrections merge replaces calculation line by label.
+    merged = merge_spec(
+        {"calculations": ["Collector force = 123", "Other = 1"]},
+        {"calculations": ["Collector force = 45"]})
+    assert merged["calculations"] == ["Collector force = 45",
+                                      "Other = 1"], merged
+
+    async def run():
+        ev = FakeEvaluator()
+        transport = Transport(ev.send, ev.recv)
+        await transport.start()
+        harness = Harness(transport, scripted_model())
+        ctx = TaskContext(instruction="wind task",
+                          limits={"agent_timeout_sec": 3600})
+        ctx.deliverables = ["output/submission.zip"] + WANTED5
+        bad = copy.deepcopy(RICH_SPEC)
+        bad["tables"][0]["rows"].append(["R1", 999, "kN"])
+        bad["calculations"].append("R1 = 999")
+        first = json.loads(await harness.run_tool(
+            "emit_deliverables", {"spec": bad}, ctx))
+        assert not first["accepted"], first
+        assert first["correctness"]["conflicts"] >= 1, first
+        assert "CROSS-FILE CONFLICT" in first["next"], first
+        # Corrections-only emit: fixed table + calculation line.
+        fixed_table = copy.deepcopy(RICH_SPEC["tables"][0])
+        second = json.loads(await harness.run_tool(
+            "emit_deliverables",
+            {"spec": {"tables": [fixed_table],
+                      "calculations": ["R1 = 1.5"]}}, ctx))
+        assert second["correctness"]["conflicts"] == 0, second
+        assert second["accepted"], second
+    asyncio.run(run())
+
+    # Packaging: conflicting spec + pre-existing valid md carrying
+    # the losing number -> resolved, regenerated, zip consistent.
+    with tempfile.TemporaryDirectory() as td:
+        os.makedirs(os.path.join(td, "output"))
+        spec = copy.deepcopy(RICH_SPEC)
+        spec["tables"][0]["rows"].append(["R1", 999, "kN"])
+        spec["calculations"].append("R1 = 999")
+        with open(os.path.join(td, "output", "_spec.json"), "w") as f:
+            json.dump(spec, f)
+        with open(os.path.join(td, "output", "design_basis.md"),
+                  "w") as f:
+            f.write("# Basis\nR1 = 999 kN\n" + "detail line\n" * 200)
+        dels = ["output/submission.zip"] + WANTED5
+        script = package_script(dels, time.time() - 60, td)
+        r = subprocess.run(["bash", "-c", script], cwd=td,
+                           capture_output=True, text=True)
+        assert "CONFLICTS_RESOLVED count= 2" in r.stdout, \
+            r.stdout + r.stderr
+        assert "conflicts= 0" in r.stdout, r.stdout
+        assert "REGENERATE_CONFLICT_RESOLVED design_basis.md" \
+            in r.stdout, r.stdout
+        assert "COMPLETENESS PASS" in r.stdout, r.stdout
+        with zipfile.ZipFile(os.path.join(
+                td, "output", "submission.zip")) as z:
+            md = z.read("design_basis.md").decode()
+        assert "999" not in md, md[:2000]
+        assert "R1" in md
+
+
 if __name__ == "__main__":
     test_calc(); test_extract_deliverables(); test_full_solve_protocol()
     test_model_retry_strips_params_on_400()
@@ -1068,4 +1168,5 @@ if __name__ == "__main__":
     test_emit_hard_block_and_template_fallback()
     test_package_zip_whitelist_no_sweep()
     test_input_traceability_gate()
+    test_conflict_gate_and_packaging_resolve()
     print("ALL TESTS PASS")

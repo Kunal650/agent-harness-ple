@@ -1933,6 +1933,101 @@ def spec_consistency(spec):
     return conflicts
 
 
+def resolve_conflicts(spec):
+    """Auto-resolve cross-file conflicts to the canonical key_result.
+
+    Packaging-time last resort (run 51535673176: conflicts=1 survived
+    to packaging when the call budget died). The canonical value is
+    the expression-verified key_result (verify_key_results corrects
+    it in place first); conflicting table rows, template_cells and
+    calculation lines naming the same quantity are rewritten to it,
+    so every generated file carries one number. Conflicts with no
+    verified key_result to canonise are left untouched and still
+    reported by spec_consistency. Returns list of resolved items.
+    Emit-time behaviour is stricter: a conflict REJECTS the emit and
+    forces a corrections re-emit (see run_tool/agent); this resolver
+    only runs in packaging, when no model calls remain.
+    """
+    spec = spec or {}
+    verify_key_results(spec)
+    canonical = {}
+    for kr in spec.get("key_results") or []:
+        if not isinstance(kr, dict) or "verified_value" not in kr:
+            continue
+        key = _norm_label(kr.get("name"))
+        val = _as_number(kr.get("value"))
+        if key and val is not None and key not in canonical:
+            canonical[key] = (str(kr.get("name")), val)
+    if not canonical:
+        return []
+    resolved = []
+
+    def differs(val, canon):
+        return abs(val - canon) > max(0.005 * abs(canon), 1e-9)
+
+    # Table rows: first cell labels the quantity, first numeric cell
+    # after it carries the value (same reading as spec_consistency).
+    raw_tables = spec.get("tables") or []
+    if isinstance(raw_tables, dict):
+        raw_tables = [v for v in raw_tables.values()]
+    for table in raw_tables:
+        rows = table.get("rows") if isinstance(table, dict) else table
+        for row in rows or []:
+            if isinstance(row, dict):
+                keys = list(row)
+                if len(keys) < 2 or not isinstance(row[keys[0]], str):
+                    continue
+                hit = canonical.get(_norm_label(row[keys[0]]))
+                if not hit:
+                    continue
+                for k in keys[1:]:
+                    num = _as_number(row[k])
+                    if num is not None:
+                        if differs(num, hit[1]):
+                            resolved.append(
+                                f"{hit[0]}: table {num:g} -> {hit[1]:g}")
+                            row[k] = hit[1]
+                        break
+            elif isinstance(row, (list, tuple)) and len(row) >= 2 \
+                    and isinstance(row[0], str):
+                hit = canonical.get(_norm_label(row[0]))
+                if not hit:
+                    continue
+                for i in range(1, len(row)):
+                    num = _as_number(row[i])
+                    if num is not None:
+                        if differs(num, hit[1]):
+                            resolved.append(
+                                f"{hit[0]}: table {num:g} -> {hit[1]:g}")
+                            if isinstance(row, list):
+                                row[i] = hit[1]
+                        break
+    for entry in spec.get("template_cells") or []:
+        if isinstance(entry, dict) and entry.get("label"):
+            hit = canonical.get(_norm_label(entry["label"]))
+            num = _as_number(entry.get("value"))
+            if hit and num is not None and differs(num, hit[1]):
+                resolved.append(
+                    f"{hit[0]}: template_cells {num:g} -> {hit[1]:g}")
+                entry["value"] = hit[1]
+    import re
+    calcs = spec.get("calculations") or []
+    for i, line in enumerate(calcs):
+        m = re.match(r"(\s*[A-Za-z][\w /()\-]{2,60}?\s*=\s*)"
+                     r"(-?[\d,]*\.?\d+(?:[eE][-+]?\d+)?)(.*)",
+                     str(line), flags=re.S)
+        if not m or "*" in m.group(1) or "/" in m.group(1):
+            continue
+        name = m.group(1).split("=")[0]
+        hit = canonical.get(_norm_label(name))
+        num = _as_number(m.group(2))
+        if hit and num is not None and differs(num, hit[1]):
+            resolved.append(
+                f"{hit[0]}: calculations {num:g} -> {hit[1]:g}")
+            calcs[i] = f"{m.group(1)}{hit[1]:g}{m.group(3)}"
+    return resolved
+
+
 def correctness_report(spec, wanted=None):
     """Full deterministic correctness gate for an emitted spec.
 
@@ -1972,13 +2067,35 @@ def merge_spec(base, delta):
     for key in ("title", "summary", "drawing"):
         if delta.get(key):
             out[key] = copy.deepcopy(delta[key])
-    for key in ("calculations", "assumptions", "lines"):
+    for key in ("assumptions", "lines"):
         if delta.get(key):
             merged = list(out.get(key) or [])
             for item in delta[key]:
                 if item not in merged:
                     merged.append(item)
             out[key] = merged
+    if delta.get("calculations"):
+        # Replace by left-hand-side label, not union: run
+        # 51535673176 kept conflicts=1 through 4 emits because a
+        # corrections line "X = <right>" was APPENDED beside the
+        # conflicting "X = <wrong>" it was meant to fix, and
+        # spec_consistency rightly kept flagging both.
+        def calc_label(line):
+            text = str(line)
+            return _norm_label(text.split("=", 1)[0]) \
+                if "=" in text else ""
+        merged = list(out.get("calculations") or [])
+        index = {calc_label(it): i for i, it in enumerate(merged)
+                 if calc_label(it)}
+        for item in delta["calculations"]:
+            label = calc_label(item)
+            if label and label in index:
+                merged[index[label]] = item
+            elif item not in merged:
+                if label:
+                    index[label] = len(merged)
+                merged.append(item)
+        out["calculations"] = merged
 
     def merge_named(key, identity):
         if not delta.get(key):
@@ -2123,7 +2240,7 @@ def package_script(deliverables: list[str], started: float,
         inspect_template, discover_templates,
         parse_unit, _dimension_expr_dims, _safe_eval, _as_number,
         verify_key_results, _label_tokens, label_match_score,
-        spec_consistency, correctness_report))
+        spec_consistency, resolve_conflicts, correctness_report))
     # correctness section globals are not functions; prepend them
     import inspect as _ins2
     _globals_src = ""
@@ -2161,6 +2278,18 @@ def package_script(deliverables: list[str], started: float,
         # shipped an xlsx/dxf template, fill it from the spec and
         # prefer it over any generic/model file. Sanitized log:
         # names/counts only, never template content.
+        # Last-resort conflict resolution: if the budget died with
+        # conflicts>0 (run 51535673176), canonise every conflicting
+        # table/template/calculation value to the verified
+        # key_result BEFORE generating/filling files, and force
+        # regeneration below so no pre-existing file keeps the
+        # losing number. Counts only in log, never values/names.
+        "_resolved=[]\n"
+        "try:\n"
+        "    _resolved=resolve_conflicts(spec)\n"
+        "    print('CONFLICTS_RESOLVED count=',len(_resolved))\n"
+        "except Exception as e:\n"
+        "    print('CONFLICT_RESOLVE_FAIL',type(e).__name__)\n"
         "try:\n"
         "    _corr=correctness_report(spec,wanted)\n"
         "    print('CORRECTNESS ok=',_corr['ok'],'verified=',"
@@ -2209,6 +2338,12 @@ def package_script(deliverables: list[str], started: float,
         "                ok=False; reason='tiny '+str(len(data))\n"
         "        except OSError as e: reason=str(e)\n"
         "    print('VALID' if ok else 'REPAIR',name,reason)\n"
+        # Resolved conflicts: a pre-existing valid file may still
+        # carry the losing number; regenerate from the resolved
+        # spec. Template-filled files already came from it.
+        "    if _resolved and ok and name not in templates:\n"
+        "        print('REGENERATE_CONFLICT_RESOLVED',name)\n"
+        "        ok=False; reason='conflict resolved'\n"
         "    if not ok:\n"
         "        if generated is None:\n"
         "            generated=generate_from_spec(spec,wanted)\n"
@@ -2906,6 +3041,13 @@ class Harness:
                            "until a re-emit is ACCEPTED. Re-emit "
                            "corrections/additions fixing EXACTLY: "
                            + "; ".join(problems))
+                    if correctness["conflicts"]:
+                        nxt += (" CROSS-FILE CONFLICT: the verified "
+                                "key_result value is canonical - "
+                                "re-emit ONLY the conflicting "
+                                "table/template_cells/calculations "
+                                "entries set to that exact value "
+                                "(corrections merge replaces them).")
                 return json.dumps({
                     "accepted": accepted,
                     "status": "accepted" if accepted
@@ -2987,6 +3129,14 @@ class Harness:
                            or remaining_turns <= 3)):
                     force_emit = True
                 elif (emits_made >= 1
+                      and (self.correctness or {}).get("conflicts")
+                      and remaining_turns > 1):
+                    # Cross-file conflict: corrections emit NOW, no
+                    # 3-call grace (run 51535673176 conflicts=1
+                    # survived to packaging). Canonical key_result
+                    # value wins; merge replaces by identity/label.
+                    force_emit = True
+                elif (emits_made >= 1
                       and not self.emit_stats.get("rich")
                       and remaining_turns > 1
                       and (tool_calls_made >= (last_emit_at or 0) + 3
@@ -3025,7 +3175,9 @@ class Harness:
                 if (phase in ("worker", "fix") and binary_task
                         and emits_made >= 1
                         and not self.emit_stats.get("rich")
-                        and nudges < 10):
+                        and (nudges < 10
+                             or (self.correctness or {})
+                             .get("conflicts"))):
                     nudges += 1
                     missing = "; ".join(
                         self.emit_stats.get("missing") or [])
@@ -3270,6 +3422,18 @@ class Harness:
                     f"Worker summary:\n{summary}",
                     TOOLS_READONLY, ctx,
                     wrap_up_at=ctx.deadline - total * 0.10, min_tool_calls=self.min_tool_calls["verifier"])
+                if (self.correctness or {}).get("conflicts"):
+                    # Deterministic conflict gate beats a model PASS:
+                    # unresolved cross-file numbers must go through
+                    # a fix round (corrections emit), never finish.
+                    verdict = ("Deterministic cross-file conflict(s) "
+                               "unresolved: "
+                               + "; ".join(
+                                   (self.correctness or {})
+                                   .get("issues") or [])
+                               + ". Re-emit corrections setting every "
+                               "conflicting entry to the canonical "
+                               "verified key_result value.")
                 if verdict.strip().upper().startswith("PASS"):
                     summary += "\nVerifier: PASS."
                     break
