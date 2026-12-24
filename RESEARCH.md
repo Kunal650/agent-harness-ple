@@ -394,3 +394,12 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   deliverables missing=[] zip_bytes=19875 (whitelist live-verified
   vs 2.69MB sweep in 51520878698). CORRECTNESS verified=0,
   COMPLETENESS FAIL tiny calculations.pdf586 only. No batch.
+- 2026-12-24 spec depth gate e151add + run 51528897532 (wind
+  budget40 flash-lite original key): score 0.0, job 7m48s,
+  emit_calls=7, model_calls=39 budget exhausted. CORRECTNESS
+  ok=True verified=5 conflicts=0, SPEC_RICHNESS rich=True
+  (5/5 key_results with expressions, section_chars 1204,
+  spec_text_chars 5199), COMPLETENESS PASS, pdf 6858B (was
+  tiny586), md 5285B (was 271), zip 24867B exactly 5 files.
+  Depth/template/packaging mechanics solved; value correctness
+  vs checks remains. No batch (score=0 gate).

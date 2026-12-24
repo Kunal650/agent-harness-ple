@@ -555,3 +555,40 @@ Fallback 27 Dec unchanged.
 - No batch (score=0 gate). Next: richer spec enforcement
   (key_results with expressions, pdf/md minimum content) or
   stronger flash retry on fresh quota/lower demand.
+
+## Spec depth gate + run 51528897532 (2026-12-24)
+- Fix e151add: richness counts DEPTH not items (>=5 key_results
+  WITH name/value/unit/expression, >=3 sections >=120-char bodies
+  + >=600 section chars, >=5 substantive calculations + >=400
+  chars, >=3 substantive assumptions, summary>=160, document
+  text>=2500 for pdf/md, >=5 filled rows per spreadsheet). Thin
+  emit accepted=false/status incomplete_rejected with exact
+  missing fields (provisional files kept), agent cannot finish
+  on a rejected spec, re-emit forced within 3 tool calls.
+  Correctness verified<5 is an issue (no vacuous ok=True
+  verified=0). Generated pdf/md carry a structured document
+  record (summary, key results with expressions/sources,
+  sections, numbered calculations, tables, assumptions,
+  verification record) and always clear floors pdf>=1200B /
+  md>=1000 chars; packaging tiny floors raised to match,
+  SPEC_RICHNESS logged. Tests ALL PASS incl. depth gate.
+- Run 51528897532 wind budget40 flash-lite original key only:
+  job success 7m48s, health/probe HTTP 200, score STILL 0.0.
+  phase_calls planner3/worker24/verifier4/fix6, model_calls=39
+  (budget exhausted), in_tok=386309 out_tok=14024,
+  emit_calls=7 blocked_writes=0.
+- Depth gate live-verified: CORRECTNESS ok=True verified=5
+  corrected=0 unverified=0 conflicts=0; SPEC_RICHNESS rich=True
+  (key_results_with_expression 5/5, rich_sections 3,
+  section_chars 1204, rich_calculations 6, summary_chars 313,
+  spec_text_chars 5199); COMPLETENESS PASS, sizes xlsx 9794/
+  5362, dxf 34317, calculations.pdf 6858 (was tiny586),
+  design_basis.md 5285 (was 271), zip 24867B exactly 5 files
+  missing=[].
+- No batch (score=0 gate). Mechanics/depth/template/packaging
+  now all pass deterministically; remaining blocker is
+  engineering value correctness vs the task checks (right
+  inputs/method/template-cell mapping), which a weak dev model
+  may simply not reach. Next lever is model strength (stronger
+  flash retry fresh quota/lower demand) or input-traceability
+  prompting, not more gates.
