@@ -14,6 +14,7 @@ import base64
 import json
 import math
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -473,6 +474,8 @@ def _spec_lines(spec):
                              f"{kr.get('unit', '')}")
             if kr.get("source"):
                 lines.append(f"  source: {kr['source']}")
+            if kr.get("method"):
+                lines.append(f"  method: {kr['method']}")
         lines.append("")
     for kr in spec.get("key_results") or []:
         if not isinstance(kr, dict):
@@ -731,6 +734,31 @@ def parse_spec_text(text):
     return {"title": title, "lines": lines[:200], "tables": tables}
 
 
+
+def _traceable_source(source):
+    """A source citation must name WHERE the input was read: an
+    input file/template/instruction AND a locator inside it
+    (sheet/cell/label/row/clause/section/page/header). Run
+    51528897532 passed every gate with verified=5 yet scored 0:
+    expressions recomputed, but the INPUTS behind them were not
+    traceable to the task files, so values were likely invented
+    or read from the wrong place. "calc from cited inputs" is
+    not a citation."""
+    s = str(source or "").strip().lower()
+    if len(s) < 12:
+        return False
+    has_file = bool(re.search(
+        r"\.(xlsx|csv|pdf|md|txt|dxf|json|docx|dwg)\b", s)) or \
+        any(w in s for w in ("instruction", "template", "input file",
+                             "task file", "specification", "drawing"))
+    has_locator = bool(re.search(
+        r"\b[a-z]{1,3}[0-9]{1,4}\b", s)) or any(
+        w in s for w in ("sheet", "cell", "label", "row", "column",
+                         "clause", "section", "page", "header",
+                         "table", "layer", "paragraph", "note"))
+    return has_file and has_locator
+
+
 def spec_richness(spec, wanted=None):
     """Content-depth gate for an emitted spec (counts only).
 
@@ -774,8 +802,20 @@ def spec_richness(spec, wanted=None):
     assumptions = [str(a) for a in spec.get("assumptions") or []]
     rich_assumptions = [a for a in assumptions if len(a.strip()) >= 20]
     spec_text_chars = len("\n".join(_spec_lines(spec)))
+    traceable = [kr for kr in with_expr
+                 if _traceable_source(kr.get("source"))
+                 and len(str(kr.get("method") or "").strip()) >= 15]
+    template_cells = [tc for tc in spec.get("template_cells") or []
+                      if isinstance(tc, dict)
+                      and str(tc.get("file") or "").strip()
+                      and str(tc.get("sheet") or "").strip()
+                      and (str(tc.get("cell") or "").strip()
+                           or str(tc.get("label") or "").strip())
+                      and tc.get("value") not in (None, "")]
     counts = {
         "key_results": len(key_results),
+        "key_results_traceable": len(traceable),
+        "template_cells_exact": len(template_cells),
         "key_results_with_expression": len(with_expr),
         "sections": len(sections),
         "rich_sections": len(rich_sections),
@@ -799,6 +839,16 @@ def spec_richness(spec, wanted=None):
             f"{counts['key_results_with_expression']}/5 (each needs "
             "name, numeric value, unit, expression over cited "
             "inputs, dimension_expr, source)")
+    if counts["key_results_traceable"] < 5:
+        missing.append(
+            "key_results_traceable "
+            f"{counts['key_results_traceable']}/5 (each key_result "
+            "needs source citing the exact input file + locator "
+            "you READ it from, e.g. \"inputs.xlsx sheet 'Loads' "
+            "cell C7 label 'wind pressure'\", plus method naming "
+            "the formula/clause; NO assumed constants - every "
+            "number in expression must trace to a cited input or "
+            "a named standard constant)")
     if counts["rich_sections"] < 3:
         missing.append(
             f"sections_with_body>=120chars "
@@ -840,6 +890,13 @@ def spec_richness(spec, wanted=None):
         if rows < 5 or cols < 3:
             missing.append(
                 f"table {fname} filled_rows {rows}/5 cols {cols}/3")
+    if sheet_files and counts["template_cells_exact"] < 3:
+        missing.append(
+            "template_cells_exact "
+            f"{counts['template_cells_exact']}/3 (map headline "
+            "values into the template by exact file+sheet+cell "
+            "or file+sheet+label from the TEMPLATE STRUCTURE map; "
+            "guessed sheet/label names fill nothing)")
     if any(w.lower().endswith(".dxf") for w in wanted):
         if counts["drawing_lines"] < 6:
             missing.append(f"drawing_lines {counts['drawing_lines']}/6")
@@ -1973,6 +2030,9 @@ def verifier_checklist(instruction, deliverables, templates=None):
                      f"(sheets/headers/labels/layers): {name}")
     lines += [
         "- [ ] every key number re-derived with calc from cited inputs",
+        "- [ ] every key_result source cites exact input file + "
+        "locator (sheet/cell/label/clause) that actually contains "
+        "that input; no assumed constants",
         "- [ ] units on every result; dimension of each formula "
         "matches its result unit (force/length vs force etc.)",
         "- [ ] same named number identical in every file "
@@ -2054,7 +2114,8 @@ def package_script(deliverables: list[str], started: float,
         _xml_escape, _col_letter, _norm_rows, make_xlsx, make_pdf,
         make_dxf, _spec_tables, _spec_lines, make_md, make_csv,
         validate_deliverable, generate_from_spec, parse_spec_text,
-        spec_richness, _norm_label, _cell_ref, _parse_ref,
+        _traceable_source, spec_richness, _norm_label,
+        _cell_ref, _parse_ref,
         _xlsx_parts, inspect_xlsx_template, _xlsx_set_cell,
         _find_label_cell, fill_xlsx_template, _dxf_pairs, _dxf_num,
         _spec_drawing, inspect_dxf_template, fill_dxf_template,
@@ -2162,7 +2223,7 @@ def package_script(deliverables: list[str], started: float,
     )
     return (
         "python3 - <<'PY'\n"
-        "import json, os, shutil, zipfile\n"
+        "import json, os, re, shutil, zipfile\n"
         + gen_src + "\n"
         f"CFG=json.loads({cfg!r})\n"
         "wanted=CFG['wanted']; started=CFG['started']\n"
@@ -2551,7 +2612,11 @@ TOOLS_ALL = [
           "Generate VALID deliverable files (xlsx/pdf/dxf/md/csv) from a "
           "structured spec. Use this instead of hand-writing binary "
           "formats. spec: {title, summary, key_results:[{name,value,unit,"
-          "source,expression,dimension_expr}] (expression REQUIRED: "
+          "source,method,expression,dimension_expr}] (source "
+          "REQUIRED traceable: exact input file + locator you READ, "
+          "e.g. \"inputs.xlsx sheet 'Loads' cell C7 label 'wind "
+          "pressure'\"; method REQUIRED: formula/clause name; "
+          "expression REQUIRED: "
           "arithmetic over cited input numbers, code recomputes and "
           "corrects value; dimension_expr e.g. 'kN/m * m' must match "
           "unit), sections:[{heading,body}], calculations:[str], "
@@ -2564,7 +2629,9 @@ TOOLS_ALL = [
           "into template cells/labels; code fills the template. "
           "DEPTH GATE: thin specs are REJECTED (accepted=false) "
           "with exact missing fields; minimums >=5 key_results "
-          "with expressions, summary>=160 chars, >=3 sections "
+          "with expressions AND traceable source+method, "
+          ">=3 template_cells exact file+sheet+cell|label when a "
+          "spreadsheet is wanted, summary>=160 chars, >=3 sections "
           "with >=120-char bodies, >=5 substantive calculations, "
           ">=3 substantive assumptions. Numbers must come from "
           "calc/scripts. Call once numbers are "
@@ -2641,12 +2708,23 @@ are almost the whole score. Rules:
 - Read the full instruction and inventory every input file before designing.
 - Every number through the calc tool or a script you run; never mental arithmetic.
   State units on every intermediate and result; check unit consistency.
-- Every key_result in emit spec MUST carry expression (arithmetic over cited
-  input numbers) + unit + dimension_expr; code recomputes/corrects it and
-  flags unverified results. Same named number must agree in every file.
+- INPUT TRACEABILITY (score-critical): BEFORE first emit, inventory and READ
+  every input file and template (sheets/headers/labels/cells, clauses).
+  Every key_result MUST carry: source = exact input file + locator you read
+  it from (e.g. "inputs.xlsx sheet 'Loads' cell C7 label 'wind pressure'",
+  "spec.pdf clause 4.2 page 3"), method = formula/code clause used,
+  expression (arithmetic over those cited input numbers) + unit +
+  dimension_expr. NO assumed/invented constants: every number in an
+  expression traces to a cited input or a named standard constant
+  (state which). A result whose inputs cannot be traced scores zero
+  even if arithmetic is perfect. Same named number agrees in every file.
+- template_cells: map headline values by EXACT file+sheet+cell or
+  file+sheet+label copied from the TEMPLATE STRUCTURE map / files you
+  read - guessed sheet or label names fill nothing.
 - SPEC DEPTH GATE: a thin emit is REJECTED as incomplete and you cannot
   finish until a re-emit is ACCEPTED. Minimums: >=5 key_results WITH
-  expressions, summary>=160 chars, >=3 sections with >=120-char bodies
+  expressions + traceable source/method, >=3 exact template_cells when a
+  spreadsheet is wanted, summary>=160 chars, >=3 sections >=120-char bodies
   (>=600 chars total), >=5 substantive calculation steps (>=25 chars with
   numbers, >=400 chars total), >=3 substantive assumptions, >=5 filled
   rows x >=3 cols per spreadsheet, drawing lines>=6/texts>=3 if .dxf.
@@ -2962,7 +3040,8 @@ class Harness:
                                     if x)
                         + ". Depth minimums: >=5 key_results each "
                         "with name/value/unit/expression/"
-                        "dimension_expr/source, >=3 sections with "
+                        "dimension_expr/traceable source file+locator/method, "
+                        ">=3 exact template_cells, >=3 sections with "
                         ">=120-char bodies, >=5 substantive "
                         "calculation steps, >=3 substantive "
                         "assumptions, summary>=160 chars, >=5 "
@@ -2976,8 +3055,9 @@ class Harness:
                         "You cannot finish yet: emit_deliverables has "
                         f"been called {emits_made} time(s), need "
                         f"{need_emits}. Call emit_deliverables NOW with "
-                        "a rich spec (>=5 key_results WITH "
-                        "expressions, >=3 sections with >=120-char "
+                        "a rich spec (>=5 key_results WITH expressions + "
+                        "traceable source/method, >=3 exact "
+                        "template_cells, >=3 sections with >=120-char "
                         "bodies, >=5 substantive calculations, >=3 "
                         "substantive assumptions, summary>=160 "
                         "chars, a >=5 filled-row >=3-column table "
@@ -3022,7 +3102,8 @@ class Harness:
                 messages.append({"role": "user", "content":
                     "EMIT DEADLINE: call emit_deliverables within your "
                     "next 2 tool calls with your best current numbers "
-                    "(rich spec: >=5 key_results WITH expressions, "
+                    "(rich spec: >=5 key_results WITH expressions + "
+                    "traceable source/method, >=3 exact template_cells, "
                     ">=3 sections with >=120-char bodies, >=5 "
                     "substantive calculations, summary>=160 chars, "
                     "tables>=5 filled rows per spreadsheet, drawing "
@@ -3117,7 +3198,8 @@ class Harness:
                 "planner",
                 BASE_RULES + "\nRole: PLANNER (read-only). Explore, then output "
                 "a structured plan: deliverables table (exact path/format/units), "
-                "input files map with key values + sources, method per deliverable, "
+                "input files map with key values + EXACT source locators "
+                "(file/sheet/cell/label/clause), method per deliverable, "
                 "hard constraints, verification checks. Do not produce deliverables.",
                 f"Task:\n{ctx.instruction}\nWorkdir: {ctx.workdir}\n{hint}"
                 f"{template_hint}",
@@ -3131,10 +3213,13 @@ class Harness:
                 f"Task:\n{ctx.instruction}\nWorkdir: {ctx.workdir}\n{hint}\n"
                 f"DELIVERABLES (canonical): {deliverables}\n"
                 f"{template_hint}"
-                "SCHEDULE (hard): inventory + compute for at most 4 "
+                "SCHEDULE (hard): FIRST read every input/template "
+                "file (values, sheet/header/label/cell locators), "
+                "inventory + compute for at most 4 "
                 "tool calls, then call emit_deliverables with a rich "
-                "structured spec (key_results>=5 with units/sources/"
-                "expressions/dimension_expr, "
+                "structured spec (key_results>=5 with units/"
+                "traceable source file+locator/method/expressions/"
+                "dimension_expr, >=3 exact template_cells, "
                 "sections>=3, calculations>=5, assumptions>=3, one "
                 ">=5-row >=3-column table per spreadsheet deliverable "
                 "named by its exact file, drawing lines>=6/texts>=3 "

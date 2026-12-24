@@ -333,9 +333,18 @@ RICH_SPEC = {
                 "pressure and geometry inputs, with every value "
                 "recomputed from its recorded expression."),
     "key_results": [{"name": f"R{i}", "value": i * 1.5, "unit": "kN",
-                     "source": "calc from cited inputs",
+                     "source": ("inputs.xlsx sheet 'Loads' cell C7 "
+                                "label 'wind pressure'"),
+                     "method": "tributary area unit shear per clause 4.2",
                      "expression": f"{i} * 1.5",
                      "dimension_expr": "kN"} for i in range(5)],
+    "template_cells": [
+        {"file": "lateral_schedule.xlsx", "sheet": "Schedule",
+         "label": "Governing shear", "value": 42.0},
+        {"file": "lateral_schedule.xlsx", "sheet": "Schedule",
+         "cell": "B2", "value": 42.0},
+        {"file": "constraint_register.xlsx", "sheet": "Constraints",
+         "label": "Max utilisation", "value": 0.5}],
     "sections": [{"heading": f"S{i}",
                   "body": ("Method and governing checks for this "
                            "part of the design are recorded here "
@@ -993,6 +1002,51 @@ def test_package_zip_whitelist_no_sweep():
             assert sorted(z.namelist()) == sorted(WANTED5), z.namelist()
 
 
+
+def test_input_traceability_gate():
+    """Run 51528897532: all gates PASS, verified=5, score 0.
+    Inputs behind expressions were not traceable. Source must
+    cite file+locator, method required, template_cells exact."""
+    import copy
+    from harness import _traceable_source
+    assert _traceable_source(
+        "inputs.xlsx sheet 'Loads' cell C7 label 'wind pressure'")
+    assert _traceable_source("spec.pdf clause 4.2 page 3")
+    assert not _traceable_source("calc from cited inputs")
+    assert not _traceable_source("assumed typical value")
+    assert not _traceable_source("inputs.xlsx")
+    # Untraceable source / missing method -> not rich.
+    spec = copy.deepcopy(RICH_SPEC)
+    for kr in spec["key_results"]:
+        kr["source"] = "calc from cited inputs"
+    r = spec_richness(spec, WANTED5)
+    assert not r["rich"], r
+    assert any("key_results_traceable 0/5" in m
+               for m in r["missing"]), r["missing"]
+    spec = copy.deepcopy(RICH_SPEC)
+    for kr in spec["key_results"]:
+        del kr["method"]
+    r = spec_richness(spec, WANTED5)
+    assert not r["rich"], r
+    # Missing exact template_cells -> not rich (spreadsheet wanted).
+    spec = copy.deepcopy(RICH_SPEC)
+    del spec["template_cells"]
+    r = spec_richness(spec, WANTED5)
+    assert not r["rich"], r
+    assert any("template_cells_exact 0/3" in m
+               for m in r["missing"]), r["missing"]
+    # Guessed/incomplete template_cells do not count.
+    spec = copy.deepcopy(RICH_SPEC)
+    spec["template_cells"] = [{"file": "x.xlsx", "value": 1}] * 3
+    r = spec_richness(spec, WANTED5)
+    assert not r["rich"], r
+    # Full traceable spec is rich; counts recorded.
+    r = spec_richness(RICH_SPEC, WANTED5)
+    assert r["rich"], r
+    assert r["counts"]["key_results_traceable"] == 5, r
+    assert r["counts"]["template_cells_exact"] == 3, r
+
+
 if __name__ == "__main__":
     test_calc(); test_extract_deliverables(); test_full_solve_protocol()
     test_model_retry_strips_params_on_400()
@@ -1013,4 +1067,5 @@ if __name__ == "__main__":
     test_semantic_template_fill_and_corrections_emit()
     test_emit_hard_block_and_template_fallback()
     test_package_zip_whitelist_no_sweep()
+    test_input_traceability_gate()
     print("ALL TESTS PASS")
