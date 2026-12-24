@@ -125,6 +125,64 @@ def normalize_write_path(path: str, deliverables: list[str]) -> str:
     return path
 
 
+_BINARY_EXTS = (".zip", ".xlsx", ".xls", ".pdf", ".dxf", ".docx",
+                ".csv", ".ifc", ".dwg", ".png", ".jpg")
+
+
+def is_binary_task(deliverables: list[str]) -> bool:
+    return any(d.lower().endswith(_BINARY_EXTS) for d in deliverables)
+
+
+def blocked_deliverable_write(name: str, args: dict,
+                              deliverables: list[str]):
+    """Hard-block direct creation of deliverable files (run
+    51518655115: emit=0, write_file=12 thin hand-written files,
+    COMPLETENESS FAIL). On zip/binary tasks emit_deliverables is
+    the ONLY path that may create a deliverable (or _spec.json);
+    write_file is for notes/scripts, bash for reading/computing.
+    Returns the blocked basename or None. Plain-text-only tasks
+    (e.g. a lone memo.md) are unaffected."""
+    import os as _os
+    import re as _re
+    if not is_binary_task(deliverables):
+        return None
+    wanted = {_os.path.basename(d) for d in deliverables}
+    wanted.add("_spec.json")
+    if name == "write_file":
+        base = _os.path.basename(str(args.get("path") or "").rstrip("/"))
+        if base in wanted:
+            return base
+        # A script whose body writes a deliverable is the same bypass.
+        if base.rsplit(".", 1)[-1].lower() in ("py", "sh", "js"):
+            content = str(args.get("content") or "")
+            for w in wanted:
+                if w in content and _re.search(
+                        r"open\s*\([^)]*['\"][wax]|to_excel|to_csv|"
+                        r"\.save\s*\(|ZipFile\s*\([^)]*['\"]w|"
+                        r"shutil\.(copy|move)|os\.(rename|replace|remove)|"
+                        r">\s*\S*" + _re.escape(w), content):
+                    return w
+        return None
+    if name == "bash":
+        cmd = str(args.get("command") or "")
+        hit = [w for w in wanted if w in cmd]
+        if not hit:
+            return None
+        # Creation indicators only: reading/inspecting a template or
+        # checking output (ls/cat/test/unzip -l/python read) stays legal.
+        if _re.search(
+                r"(?<![0-9])>>?\s*\S*(?:"
+                + "|".join(_re.escape(w) for w in hit) + r")"
+                r"|\btee\b|\bcp\b|\bmv\b|\btouch\b|\bdd\b|\binstall\b"
+                r"|\bln\s+-s|\brm\b|(?<![\w.-])zip\s+(?!-l)"
+                r"|open\s*\([^)]*['\"][wax]|to_excel|to_csv"
+                r"|\.save\s*\(|ZipFile\s*\([^)]*['\"]w"
+                r"|shutil\.(copy|move)|os\.(rename|replace|remove)"
+                r"|write_bytes|write_text", cmd):
+            return hit[0]
+    return None
+
+
 # ------------------------------------------------- deterministic generators
 # Weak models cannot hand-write binary formats (xlsx/pdf/dxf) through a
 # text write_file tool: run 51073311817 packaged a grader-visible zip
@@ -862,7 +920,7 @@ def fill_xlsx_template(data, spec, filename=""):
     import os
     import re
     import zipfile
-    spec = spec or {}
+    spec = spec if isinstance(spec, dict) else {}
     parts, sheets = _xlsx_parts(data)
     by_name = {_norm_label(s["name"]): s for s in sheets}
     base = os.path.basename(filename or "")
@@ -946,8 +1004,12 @@ def fill_xlsx_template(data, spec, filename=""):
         if pos is None and entry.get("label"):
             found = _find_label_cell(sheet["cells"], entry["label"])
             if found:
-                pos = (found[0] + int(entry.get("dx", 1)),
-                       found[1] + int(entry.get("dy", 0)))
+                def _off(key, default):
+                    try:
+                        return int(entry.get(key, default))
+                    except (TypeError, ValueError):
+                        return default
+                pos = (found[0] + _off("dx", 1), found[1] + _off("dy", 0))
         if pos is not None and "value" in entry:
             _xlsx_set_cell(sheet["cells"], pos[0], pos[1],
                            entry["value"])
@@ -966,7 +1028,34 @@ def fill_xlsx_template(data, spec, filename=""):
                     filled += 1
                     break
     if not filled:
-        raise ValueError("no spec values mapped into xlsx template")
+        # Empty/unmappable spec (run 51518655115: TEMPLATE_FAIL both
+        # xlsx ValueError -> thin generic files, COMPLETENESS FAIL).
+        # Like the DXF path: stamp title/summary/key results below
+        # existing content on the first sheet; with nothing at all,
+        # return the template verbatim. Structure preserved either
+        # way beats a tiny generic workbook.
+        notes = []
+        for key in ("title", "summary"):
+            if str(spec.get(key) or "").strip():
+                notes.append(str(spec[key]).strip()[:300])
+        for kr in spec.get("key_results") or []:
+            if isinstance(kr, dict) and kr.get("name") is not None \
+                    and kr.get("value") is not None:
+                notes.append(f"{kr['name']}: {kr['value']} "
+                             f"{kr.get('unit', '')}".strip()[:300])
+        for line in (spec.get("calculations") or [])[:12]:
+            if str(line).strip():
+                notes.append(str(line).strip()[:300])
+        if not notes:
+            return data  # template verbatim, structure intact
+        cells = sheets[0]["cells"]
+        used = [r for (_c, r), cell in cells.items()
+                if cell["value"] not in (None, "")]
+        row = (max(used) + 2) if used else 0
+        for note in notes:
+            _xlsx_set_cell(cells, 0, row, note)
+            row += 1
+            filled += 1
 
     ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
     for sheet in sheets:
@@ -1258,14 +1347,25 @@ def fill_dxf_template(data, spec):
 
 
 def fill_from_template(name, data, spec):
-    """Template-filled bytes for wanted name; raises on failure."""
+    """Template-filled bytes for wanted name; raises on failure.
+
+    Robust fallback: ANY fill failure (ValueError from unmappable
+    spec, malformed template XML, bad spec types) returns a valid
+    shipped template verbatim instead of propagating into a thin
+    generic regeneration (run 51518655115 TEMPLATE_FAIL xlsx)."""
     ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
-    if ext == "xlsx":
-        out = fill_xlsx_template(data, spec, name)
-    elif ext == "dxf":
-        out = fill_dxf_template(data, spec)
-    else:
-        raise ValueError(f"no template fill for .{ext}")
+    try:
+        if ext == "xlsx":
+            out = fill_xlsx_template(data, spec, name)
+        elif ext == "dxf":
+            out = fill_dxf_template(data, spec)
+        else:
+            raise ValueError(f"no template fill for .{ext}")
+    except Exception:
+        template_ok, _ = validate_deliverable(name, data)
+        if template_ok:
+            return data
+        raise
     ok, reason = validate_deliverable(name, out)
     if not ok:
         # Last resort: a valid shipped template verbatim beats any
@@ -2097,15 +2197,21 @@ class ModelClient:
                 last_err = RuntimeError(f"HTTP {exc.code}: {body}")
                 if exc.code == 400 and attempt == 0:
                     # Strip optional params; never retry 400 unchanged.
+                    # KEEP tool_choice: a forced emit turn stripped of
+                    # it lets weak models wander back to write_file
+                    # (emit=0 regression run 51518655115).
                     payload.pop("reasoning_effort", None)
                     payload.pop("stream", None)
-                    payload.pop("tool_choice", None)
                     payload["max_tokens"] = min(max_tokens, 4096)
                     continue
                 if exc.code == 400 and attempt == 1:
-                    # Some OpenAI-compat endpoints reject max_tokens name.
+                    # Some OpenAI-compat endpoints reject max_tokens name
+                    # or a specific-function tool_choice; only now
+                    # downgrade tool_choice to "required".
                     payload["max_completion_tokens"] = payload.pop(
                         "max_tokens", 4096)
+                    if isinstance(payload.get("tool_choice"), dict):
+                        payload["tool_choice"] = "required"
                     continue
                 if exc.code not in (408, 429, 500, 502, 503, 504):
                     raise last_err
@@ -2281,7 +2387,10 @@ TOOLS_ALL = [
           ["command"]),
     _tool("read_file", "Read a text file from the task container.",
           {"path": {"type": "string"}}, ["path"]),
-    _tool("write_file", "Write a text file in the task container (creates dirs).",
+    _tool("write_file", "Write a NOTES/script text file in the task container "
+          "(creates dirs). HARD-BLOCKED for deliverable filenames on "
+          "zip/binary tasks: deliverables are created ONLY via "
+          "emit_deliverables.",
           {"path": {"type": "string"}, "content": {"type": "string"}},
           ["path", "content"]),
     _tool("calc", "Safe calculator + unit conversion. Use for EVERY number; "
@@ -2387,6 +2496,10 @@ are almost the whole score. Rules:
   invalid and score zero. Emit a structured spec via emit_deliverables
   (tables with numeric rows, drawing lines/texts, sections, key results)
   and code generates valid files. Refine by re-emitting an updated spec.
+- HARD BLOCK: on zip/binary tasks write_file and bash CANNOT create
+  deliverable files (any deliverable filename, submission.zip,
+  _spec.json) - the harness rejects them. emit_deliverables is the
+  only creation path; write_file is for _notes.md/scripts only.
 - Small verified steps: after each write, read back / validate format.
 - Never invent input data; if missing, state the assumption explicitly.
 - If the deliverable is a .zip, build every listed file inside it at the
@@ -2406,6 +2519,8 @@ class Harness:
         self.last_spec = {}
         self.correctness = {}
         self.calc_calls = 0
+        self.emit_calls = 0
+        self.blocked_writes = 0
         self.min_tool_calls = {"planner": 3, "worker": 15,
                                "verifier": 3, "fix": 5}
         # Free-tier mode: total cap <=18 attempts/task. Scale phase
@@ -2424,16 +2539,37 @@ class Harness:
             planner = 3 if cap >= 30 else 2
             verifier = 4 if cap >= 30 else 2
             fix = 8 if cap >= 50 else 6
-            self.budgets = {"planner": planner,
-                            "worker": max(6, cap - planner - verifier
-                                          - fix - 2),
+            if cap <= 20:
+                # Stronger-model run (gemini-3.8-flash, free ~20/day,
+                # budget<=18): worker must get enough turns for
+                # explore -> emit -> verify -> corrections emit.
+                # Old split gave worker only 6 turns at cap 18.
+                planner, verifier, fix = 2, 2, 3
+                worker = max(6, cap - planner - verifier - fix - 1)
+                self.min_tool_calls = {"planner": 2, "worker": 8,
+                                       "verifier": 1, "fix": 2}
+            else:
+                worker = max(6, cap - planner - verifier - fix - 2)
+                self.min_tool_calls = {"planner": 2, "worker": 16,
+                                       "verifier": 1, "fix": 2}
+            self.budgets = {"planner": planner, "worker": worker,
                             "verifier": verifier, "fix": fix}
-            self.min_tool_calls = {"planner": 2, "worker": 16,
-                                   "verifier": 1, "fix": 2}
 
     # -- tool execution -------------------------------------------------
     async def run_tool(self, name, args, ctx: TaskContext) -> str:
         try:
+            blocked = blocked_deliverable_write(name, args,
+                                                ctx.deliverables)
+            if blocked:
+                self.blocked_writes += 1
+                return (f"BLOCKED: {name} cannot create deliverable "
+                        f"{blocked}. emit_deliverables is the ONLY "
+                        "path that creates deliverable files - call "
+                        "it NOW with a rich spec (key_results>=5 with "
+                        "expression/unit/dimension_expr, sections>=3, "
+                        "calculations>=5, assumptions>=3, >=5-row "
+                        "table per spreadsheet, drawing if .dxf "
+                        "required). write_file is for _notes.md only.")
             if name == "calc":
                 self.calc_calls += 1
                 return json.dumps(calc(args["expression"],
@@ -2460,6 +2596,7 @@ class Harness:
                                             args["content"].encode())
                 return f"wrote {path} ok={r.get('ok')} size={r.get('size')}"
             if name == "emit_deliverables":
+                self.emit_calls += 1
                 spec = args.get("spec") or {}
                 if self.last_spec:
                     # Second emit = corrections only; merge so a thin
@@ -2573,24 +2710,26 @@ class Harness:
                 break
             self._trim(messages)
             # Early-emit gate (run 51252507269: worker explored 30
-            # calls, zip thin/incomplete, score 0; old force_write
-            # even excluded emit_deliverables from offered tools).
-            # First emit forced by worker tool-call 8 (total ~call
-            # 11-12 with planner), second richer emit forced after
-            # +12 tool calls or when phase budget runs low, and a
-            # thin spec forces re-emit after +6. Only the emit tool
-            # is offered on forced turns.
+            # calls, zip thin; run 51518655115: emit=0 write_file=12
+            # despite force at 8 - parallel write batches + stripped
+            # tool_choice let it bypass). Now: first emit forced by
+            # worker tool-call 4 with a SPECIFIC function tool_choice
+            # and only the emit tool offered; fix phase forces
+            # immediately if no emit ever happened; second richer
+            # emit after +12 tool calls or budget low; thin spec
+            # re-emit after +6. Direct deliverable writes are also
+            # hard-blocked in run_tool, so emit is the only path.
             remaining_turns = budget - turn
             force_emit = False
-            binary_task = any(d.endswith(("submission.zip", ".xlsx",
-                                          ".pdf", ".dxf", ".csv"))
-                              for d in ctx.deliverables)
+            binary_task = is_binary_task(ctx.deliverables)
             if phase in ("worker", "fix") and binary_task:
-                if emits_made == 0 and tool_calls_made >= 8:
+                if emits_made == 0 and (
+                        tool_calls_made >= 4
+                        or (phase == "fix" and self.emit_calls == 0)):
                     force_emit = True
                 elif (phase == "worker" and emits_made == 1
                       and (tool_calls_made >= (first_emit_at or 0) + 12
-                           or remaining_turns <= 6)):
+                           or remaining_turns <= 3)):
                     force_emit = True
                 elif (emits_made >= 1
                       and not self.emit_stats.get("rich")
@@ -2601,7 +2740,9 @@ class Harness:
                           == "emit_deliverables"] if force_emit else tools)
             msg = await asyncio.to_thread(
                 self.model.chat, messages, use_tools, reasoning,
-                tool_choice="required" if force_emit else "auto")
+                tool_choice=({"type": "function", "function": {
+                    "name": "emit_deliverables"}}
+                    if force_emit else "auto"))
             await self.t.notify({
                 "type": "usage", "model": self.model.model,
                 "input_tokens": self.model.usage.input_tokens,
@@ -2666,10 +2807,10 @@ class Harness:
                 messages.append({"role": "tool", "tool_call_id": call["id"],
                                  "content": result})
             if (phase in ("worker", "fix") and emits_made == 0
-                    and tool_calls_made >= 5):
+                    and tool_calls_made >= 2):
                 messages.append({"role": "user", "content":
                     "EMIT DEADLINE: call emit_deliverables within your "
-                    "next 3 tool calls with your best current numbers "
+                    "next 2 tool calls with your best current numbers "
                     "(rich spec: key_results>=5, sections>=3, "
                     "calculations>=5, tables>=5 rows per spreadsheet, "
                     "drawing if .dxf required). A complete valid "
@@ -2776,7 +2917,7 @@ class Harness:
                 f"Task:\n{ctx.instruction}\nWorkdir: {ctx.workdir}\n{hint}\n"
                 f"DELIVERABLES (canonical): {deliverables}\n"
                 f"{template_hint}"
-                "SCHEDULE (hard): inventory + compute for at most 8 "
+                "SCHEDULE (hard): inventory + compute for at most 4 "
                 "tool calls, then call emit_deliverables with a rich "
                 "structured spec (key_results>=5 with units/sources/"
                 "expressions/dimension_expr, "
@@ -2853,6 +2994,8 @@ class Harness:
                     f"model_calls={self.model.usage.calls} "
                     f"in_tok={self.model.usage.input_tokens} "
                     f"out_tok={self.model.usage.output_tokens} "
+                    f"emit_calls={self.emit_calls} "
+                    f"blocked_writes={self.blocked_writes} "
                     f"emit_richness={self.emit_stats} "
                     f"correctness={self.correctness} "
                     f"calc_calls={self.calc_calls} "

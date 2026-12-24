@@ -376,3 +376,10 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   regression from 26128B PASS run. No batch. Next: stronger model
   gemini-3.8-flash budget<=18 quota-aware, or hard-block direct
   deliverable writes forcing emit.
+- 2026-12-24 emit hard-block implemented (before stronger run):
+  direct write_file/bash creation of deliverable filenames blocked
+  on zip/binary tasks, emit forced at tool-call 4 with specific
+  tool_choice, xlsx template preserved verbatim/stamped on empty or
+  unmappable spec (no more TEMPLATE_FAIL ValueError -> thin generic),
+  cap18 budget split planner2/worker10/verifier2/fix3. Tests ALL
+  PASS. Next evidence: one gemini-3.8-flash wind run budget<=18.

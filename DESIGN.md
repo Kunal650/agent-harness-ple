@@ -487,3 +487,30 @@ Fallback 27 Dec unchanged.
   verified>=5; alternatively hard-block write_file for deliverable
   filenames so emit is the only path. Do not repeat flash-lite
   budget40 unchanged.
+
+## Emit hard-block + template preserve (2026-12-24, before stronger run)
+- Context: correctness run 51518655115 emit=0 write_file=12,
+  TEMPLATE_FAIL both xlsx, COMPLETENESS FAIL, zip 9966B regression.
+- Hard-block: on zip/binary tasks write_file/bash cannot create any
+  deliverable basename, submission.zip or _spec.json (incl. script
+  bodies / bash redirection, cp/mv/tee/touch/zip, python write
+  patterns); blocked call returns emit instruction, counted in
+  diagnostics (emit_calls/blocked_writes). Reading/checking files
+  and _notes.md stay legal; plain-text-only tasks unaffected.
+  emit_deliverables is now the only creation path.
+- Early forced emit: first emit forced by worker tool-call 4 (was 8)
+  with specific-function tool_choice + emit-only tools; fix phase
+  forces immediately if no emit ever happened; 400-retry keeps
+  tool_choice on first retry, downgrades to "required" only second.
+- Template xlsx robust fallback: empty spec -> template verbatim;
+  unmappable spec -> title/summary/key-results/calculations stamped
+  below existing content; malformed spec types / bad dx-dy never
+  raise; fill_from_template returns valid template verbatim on ANY
+  fill exception (was: ValueError propagated -> thin generic).
+- Stronger-model budget: cap<=20 split planner2/worker10/verifier2/
+  fix3 at cap18 (worker was 6 turns) for gemini-3.8-flash run.
+- Tests ALL PASS incl. new hard-block/template-fallback/budget18
+  test and updated early-emit (force at 4, specific tool_choice).
+- Next: ONE wind run gemini-3.8-flash budget<=18 original key only,
+  quota-aware; watch emit_calls>0, CORRECTNESS verified>=5,
+  COMPLETENESS PASS, score. No batch unless score>0.

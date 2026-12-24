@@ -357,8 +357,10 @@ def test_spec_richness_and_budgets():
 
 def test_early_emit_forced():
     """Worker exploring with bash must be forced onto emit tool only
-    by tool-call 8, and cannot finish before second emit."""
+    by tool-call 4 (specific tool_choice), cannot finish before
+    second emit."""
     offered = []
+    choices = []
 
     def tool_call(name, args, cid):
         return {"role": "assistant", "content": "", "tool_calls": [
@@ -379,6 +381,7 @@ def test_early_emit_forced():
     def opener(payload):
         offered.append([t["function"]["name"]
                         for t in payload.get("tools") or []])
+        choices.append(payload.get("tool_choice"))
         msg = replies[min(state["i"], len(replies) - 1)]
         state["i"] += 1
         return {"choices": [{"message": msg}],
@@ -402,8 +405,11 @@ def test_early_emit_forced():
             __import__("harness").TOOLS_ALL, ctx,
             wrap_up_at=ctx.deadline, min_tool_calls=0)
         assert final == "done worker", final
-        # Turn 9 (index 8) offered ONLY emit_deliverables.
-        assert offered[8] == ["emit_deliverables"], offered[8]
+        # Turn 5 (index 4, after 4 tool calls) offered ONLY emit,
+        # with specific-function tool_choice.
+        assert offered[4] == ["emit_deliverables"], offered[4]
+        assert choices[4] == {"type": "function", "function": {
+            "name": "emit_deliverables"}}, choices[4]
         # Second emit forced after +12 tool calls: some later turn
         # also offered only emit.
         assert offered.count(["emit_deliverables"]) >= 2, offered
@@ -738,6 +744,119 @@ def test_semantic_template_fill_and_corrections_emit():
     asyncio.run(run())
 
 
+def test_emit_hard_block_and_template_fallback():
+    """Run 51518655115 regression: emit=0, write_file=12 thin files,
+    TEMPLATE_FAIL both xlsx. Direct deliverable creation must be
+    hard-blocked (write_file + bash), notes/reading stay legal, and
+    xlsx template fill must preserve the template on empty/
+    unmappable/malformed spec instead of raising."""
+    from harness import (blocked_deliverable_write, fill_from_template,
+                         fill_xlsx_template, _xlsx_parts)
+    dels = ["output/submission.zip"] + WANTED5
+    # write_file: every deliverable basename + _spec.json blocked,
+    # any directory; notes allowed.
+    for name in WANTED5 + ["submission.zip", "_spec.json"]:
+        assert blocked_deliverable_write(
+            "write_file", {"path": f"output/{name}", "content": "x"},
+            dels) == name
+        assert blocked_deliverable_write(
+            "write_file", {"path": name, "content": "x"}, dels) == name
+    assert blocked_deliverable_write(
+        "write_file", {"path": "_notes.md", "content": "notes"},
+        dels) is None
+    # Script bypass blocked; innocent script allowed.
+    assert blocked_deliverable_write(
+        "write_file", {"path": "make.py", "content":
+                       "open('output/design_basis.md','w').write('x')"},
+        dels) == "design_basis.md"
+    assert blocked_deliverable_write(
+        "write_file", {"path": "calc.py", "content": "print(1+1)"},
+        dels) is None
+    # bash creation blocked; reading/checking allowed.
+    for cmd in ("cat > output/design_basis.md <<'EOF'\nhi\nEOF",
+                "echo hi > lateral_schedule.xlsx",
+                "cp input/lateral_schedule.xlsx output/",
+                "python3 -c \"open('calculations.pdf','wb')\"",
+                "zip -r output/submission.zip output",
+                "touch diaphragm_plan.dxf"):
+        assert blocked_deliverable_write(
+            "bash", {"command": cmd}, dels), cmd
+    for cmd in ("ls -la output/submission.zip",
+                "cat output/design_basis.md",
+                "test -s output/lateral_schedule.xlsx && echo ok",
+                "unzip -l output/submission.zip",
+                "python3 -c \"import zipfile; print(zipfile.ZipFile("
+                "'input/lateral_schedule.xlsx').namelist())\"",
+                "grep -r shear input/ | head"):
+        assert blocked_deliverable_write(
+            "bash", {"command": cmd}, dels) is None, cmd
+    # Plain-text-only task unaffected.
+    assert blocked_deliverable_write(
+        "write_file", {"path": "/app/out/memo.md", "content": "x"},
+        ["/app/out/memo.md"]) is None
+
+    async def run():
+        ev = FakeEvaluator()
+        transport = Transport(ev.send, ev.recv)
+        await transport.start()
+        harness = Harness(transport, scripted_model())
+        ctx = TaskContext(instruction="wind task",
+                          limits={"agent_timeout_sec": 3600})
+        ctx.deliverables = dels
+        r = await harness.run_tool(
+            "write_file", {"path": "output/design_basis.md",
+                           "content": "thin"}, ctx)
+        assert r.startswith("BLOCKED") and "emit_deliverables" in r
+        assert "output/design_basis.md" not in ev.files
+        assert harness.blocked_writes == 1
+        r = await harness.run_tool(
+            "write_file", {"path": "_notes.md", "content": "ok"}, ctx)
+        assert "wrote _notes.md" in r
+    asyncio.run(run())
+
+    # Template xlsx: empty spec -> verbatim; unmappable spec ->
+    # stamped below content, structure preserved; malformed spec
+    # types never raise out of fill_from_template.
+    template = _synthetic_template_xlsx()
+    assert fill_xlsx_template(template, {},
+                              "lateral_schedule.xlsx") == template
+    assert fill_from_template("lateral_schedule.xlsx", template,
+                              {}) == template
+    assert fill_from_template("lateral_schedule.xlsx", template,
+                              "not-a-dict") == template
+    out = fill_from_template(
+        "lateral_schedule.xlsx", template,
+        {"title": "Wind", "key_results": [
+            {"name": "Diaphragm shear", "value": 2.0, "unit": "kip/ft"}],
+         "template_cells": [{"file": "lateral_schedule.xlsx",
+                             "label": "No such label", "value": 1,
+                             "dx": "bad", "dy": None}]})
+    ok, reason = validate_deliverable("lateral_schedule.xlsx", out)
+    assert ok, reason
+    _p, sheets = _xlsx_parts(out)
+    assert "Cover" in [s["name"] for s in sheets]
+    vals = [c["value"] for s in sheets for c in s["cells"].values()]
+    # Mapped beside the semantic "Total shear" label cell.
+    assert 2.0 in vals, vals
+    # Truly unmappable key result is stamped below existing content.
+    out2 = fill_from_template(
+        "lateral_schedule.xlsx", template,
+        {"key_results": [{"name": "Zebra flux capacitor",
+                          "value": 9, "unit": "kN"}]})
+    _p2, sheets2 = _xlsx_parts(out2)
+    vals2 = [c["value"] for s in sheets2 for c in s["cells"].values()]
+    assert any(isinstance(v, str) and "Zebra flux" in v
+               for v in vals2), vals2
+    # Stronger-model budget split: cap 18 gives worker 10 turns.
+    os.environ["HARNESS_CALL_BUDGET"] = "18"
+    try:
+        h = Harness(object(), object())
+        assert h.budgets == {"planner": 2, "worker": 10,
+                             "verifier": 2, "fix": 3}, h.budgets
+    finally:
+        del os.environ["HARNESS_CALL_BUDGET"]
+
+
 if __name__ == "__main__":
     test_calc(); test_extract_deliverables(); test_full_solve_protocol()
     test_model_retry_strips_params_on_400()
@@ -755,4 +874,5 @@ if __name__ == "__main__":
     test_emit_uses_template_and_fallback()
     test_correctness_gate()
     test_semantic_template_fill_and_corrections_emit()
+    test_emit_hard_block_and_template_fallback()
     print("ALL TESTS PASS")
