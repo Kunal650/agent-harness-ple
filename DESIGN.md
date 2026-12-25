@@ -782,3 +782,18 @@ Fallback 27 Dec unchanged.
   0; remaining checks tasks include data-center-site-model,
   data-hall-mep-routing(+offset), lv-cable-sizing), stronger
   retry low-demand only, Kunal submit target 4 Jan.
+
+## Artifacts export x3 (2026-12-25, second batch)
+- Sequential budget40 flash-lite export runs, original first-account
+  key only (secret updated_at unchanged 2026-12-22T14:21:25Z), no 429:
+  data-center-site-model run 51742487361 score 0.0, emit_calls=7,
+  model_calls=39, in_tok=286437 — artifact EMPTY (final_message
+  only, no deliverable files), not merged.
+  data-hall-mep-routing run 51743577810 score 0.0, emit_calls=9,
+  model_calls=36, in_tok=269604, usable (solution.py deliverable).
+  lv-cable-sizing run 51744641683 score 0.0, emit_calls=7,
+  model_calls=37, in_tok=386577, usable (submission.zip).
+- Merged 2 usable sanitized exports + manifest union: artifacts now
+  11/29 dev tasks, trajectory absent, secret scan clean. Kit-real
+  verify on commit. Next: more exports same way (each missing = 0),
+  stronger retry low-demand only, Kunal submit target 4 Jan.

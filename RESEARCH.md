@@ -504,3 +504,16 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   0; remaining checks tasks include data-center-site-model,
   data-hall-mep-routing(+offset), lv-cable-sizing), stronger
   retry low-demand only, Kunal submit target 4 Jan.
+
+## Artifacts export x3 (2026-12-25, second batch)
+- Sequential budget40 flash-lite export runs, original first-account
+  key only (secret updated_at unchanged 2026-12-22T14:21:25Z), no 429:
+  data-center-site-model run 51742487361 score 0.0, emit_calls=7,
+  model_calls=39 — artifact EMPTY (final_message only), not merged.
+  data-hall-mep-routing run 51743577810 score 0.0, emit_calls=9,
+  model_calls=36, usable. lv-cable-sizing run 51744641683 score
+  0.0, emit_calls=7, model_calls=37, usable.
+- Merged 2 usable sanitized exports + manifest union: artifacts now
+  11/29 dev tasks, trajectory absent, secret scan clean. Kit-real
+  verify on commit. Next: more exports same way, stronger retry
+  low-demand only, Kunal submit target 4 Jan.
