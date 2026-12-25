@@ -16,14 +16,14 @@ us to build. Declared model: `google-cloud/gemini-4-neon`.
 Dev setup (documented per rules): no paid API, no local GPU. Attempts ran
 the official kit in free GitHub Actions against, in turn, self-hosted
 Gemma 4 26B and Qwen3-14B on a free Kaggle GPU tunnel, then a personal free
-Gemini API key (`gemini-3.5-flash-lite`, twice `gemini-3.8-flash`). Logs were
+Gemini API key (`gemini-3.5-flash-lite`, three times `gemini-3.8-flash`). Logs were
 sanitised to scores, counts and file sizes; no gated content was retained.
 Mock pipeline and official kit check (mock endpoint: build/model/listen/
 smoke/MCP) pass. Real attempts, mostly one checks-graded wind task:
 
 | Layer reached | Evidence | Fix it forced |
 |---|---|---|
-| Serving | Gemma tunnel died after ~10–13 calls on every restart (HTTP 502); Qwen health 200, first real call 502; stronger flash 503, then 429 quota | context caps derived from served window (720k→45k chars), health probe, sanitised diagnostics |
+| Serving | Gemma tunnel died after ~10–13 calls on every restart (HTTP 502); Qwen health 200, first real call 502; stronger flash failed serving-side 3/3 (503, 429 quota, 503 on fresh quota) | context caps derived from served window (720k→45k chars), health probe, sanitised diagnostics |
 | Discipline | flash-lite: 55–71 calls, 0–5 writes, no zip; later emit=0, 12 direct writes, thin files | forced emit by tool-call 4; direct deliverable writes hard-blocked |
 | Packaging | zip with all 5 files scored 0 twice: wrong directory, then invalid placeholder content | stage every candidate dir; deterministic generators; exact-name whitelist (a sweep once made a 2.69 MB zip) |
 | Template | generic files ignored shipped xlsx/dxf structure; DXF fill failed to a 193B stub | template discovery + structure-only scan; fill sheets/headers/layers, preserve rest byte-for-byte |
@@ -120,8 +120,9 @@ verifier/fix reserved — rather than longer single contexts.
 
 Dev scores are zero, cross-model score evidence is missing, and
 committed `artifacts/` cover only 3 of 29 dev tasks
-(`wind-diaphragm-shear`, exported by `eval/run.py` on the personal
-flash-lite model above; `kit artifacts` review: 1 usable, 28 missing,
+(`wind-diaphragm-shear`, `mv-conveyance-study`,
+`cooling-water-flush-plan`, exported by `eval/run.py` on the personal
+flash-lite model above; `kit artifacts` review: 3 usable, 26 missing,
 trajectory omitted) — attempts were single-task, budget-capped and
 quota-limited, so Stage 1 evidence is weaker than the design. Remaining risk is engineering value correctness
 against hidden checks, which only the declared model can settle. The

@@ -441,3 +441,13 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   cooling-water-flush-plan run 51545061507 score 0.0 zip2838B
   emit7, late 429 retries. Merged sanitized artifacts+manifest
   union = 3/29 dev tasks (wind+mv+cooling), no trajectory/secrets.
+- 2026-12-25 stronger flash fresh-quota run 51726816225 (wind
+  gemini-3.8-flash budget18, original first-account key only,
+  secret timestamp unchanged): job success 15m28s, probe HTTP 200,
+  score 0.0 status ok seconds=512. HTTP 503 high-demand after
+  retries; traj tool_calls=3 emit=0 write_file=0, SPEC_RICHNESS
+  rich=False traceable=0, conflicts_resolved=0. Gates not
+  exercised; deterministic zip 21504B packaged. Export not
+  committed (would downgrade wind artifact); in-job kit artifacts
+  3/29 usable. No retry (503 stop), no batch (score=0). Stronger
+  flash serving failed 3/3 attempts (503/429/503).

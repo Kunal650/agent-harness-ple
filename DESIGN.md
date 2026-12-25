@@ -703,3 +703,29 @@ Fallback 27 Dec unchanged.
 - Merged both sanitized exports + manifest union (3 tasks),
   trajectory absent, secret scan clean, layout hidden files restored.
   Artifacts now 3/29 usable expected; kit-real verify on commit.
+
+## Stronger flash fresh-quota run 51726816225 (2026-12-25)
+- Wind trials=1 gemini-3.8-flash call_budget=18, original
+  first-account GEMINI_API_KEY only (secret updated_at unchanged
+  2026-12-22T14:21:25Z; other-account key NOT used). Job success
+  15m28s, models+chat probe HTTP 200 (probe ~50s).
+- Score STILL 0.0 status ok, seconds=512. Model call HTTP 503
+  high-demand after retries killed the run early: traj tool_calls=3
+  bash=0 write_file=0 emit=0, SPEC_RICHNESS rich=False
+  key_results=0 traceable=0 template_cells_exact=0,
+  CONFLICTS_RESOLVED count=0. Emit/traceable/verified/conflicts
+  gates NOT exercised - serving availability again, not gate
+  failure; hard-block held (write_file=0).
+- Deterministic packaging still produced grader-visible
+  submission.zip 21504B (template-preserved set) and final_message
+  446B. Exported artifact NOT committed: it would replace the
+  richer flash-lite wind artifact with an empty-spec template zip.
+  In-job kit artifacts review on merged set: 3 of 29 usable,
+  26 missing (warning only).
+- No retry (503 stop rule, quota care), no batch (score=0 gate).
+  Stronger flash free tier has now failed serving-side 3/3
+  attempts (503, 429, 503); flash-lite remains the only model that
+  actually emits. Next evidence path: more flash-lite dev tasks
+  exported for artifacts coverage, or stronger retry only on a
+  later fresh-quota/low-demand window. Submit target 4 Jan,
+  Kunal reviews/submits.
