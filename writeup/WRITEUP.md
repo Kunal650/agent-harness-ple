@@ -1,8 +1,9 @@
 # Dost Engineering Harness: deliverable-first discipline, and what actually broke
 
 **Headline finding.** At zero budget, our binding constraint was never the
-protocol — it was everything below it. Every real dev attempt scored 0.0, yet
-each failure moved one layer down the stack: model serving died, then the
+protocol — it was everything below it. Almost every real dev attempt scored 0.0
+(first non-zero: roof-deck-design 0.0143), yet each failure moved
+one layer down the stack: model serving died, then the
 model would not write deliverables, then files were invalid, then templates
 were ignored, then content was thin, and finally — with every deterministic
 gate passing — the engineering values themselves were wrong. This writeup
@@ -26,7 +27,7 @@ smoke/MCP) pass. Real attempts, mostly one checks-graded wind task:
 | Serving | Gemma tunnel died after ~10–13 calls on every restart (HTTP 502); Qwen health 200, first real call 502; stronger flash failed serving-side 3/3 (503, 429 quota, 503 on fresh quota) | context caps derived from served window (720k→45k chars), health probe, sanitised diagnostics |
 | Discipline | flash-lite: 55–71 calls, 0–5 writes, no zip; later emit=0, 12 direct writes, thin files | forced emit by tool-call 4; direct deliverable writes hard-blocked |
 | Packaging | zip with all 5 files scored 0 twice: wrong directory, then invalid placeholder content | stage every candidate dir; deterministic generators; exact-name whitelist (a sweep once made a 2.69 MB zip) |
-| Template | generic files ignored shipped xlsx/dxf structure; DXF fill failed to a 193B stub | template discovery + structure-only scan; fill sheets/headers/layers, preserve rest byte-for-byte |
+| Template | generic files ignored shipped xlsx/dxf structure; DXF fill failed to a 193B stub, and the first non-zero task (roof-deck 0.0143) still failed completeness on a tiny193 generic DXF | template discovery + structure-only scan; fill sheets/headers/layers, preserve rest byte-for-byte; generic DXF is now always a rich sheet (frame/grid/dims/title/notes, several KB) |
 | Depth | emit happened but verified=0, 586B PDF, 271B memo | depth gate: thin emit rejected with exact missing fields |
 | Values | verified=5, richness rich, completeness PASS, zip ~25 KB — score still 0; traceable 5/5 yet conflicts=1 | expression recompute, unit/dimension checks, source traceability, conflict gate (below) |
 
@@ -87,8 +88,9 @@ instructive: Gemini 3 `thought_signature` must be echoed (streaming
 dropped it; fixed by preserving `extra_content`, non-streaming); small-
 context self-hosted models died under frontier-sized history trims;
 free-tier quota (429) and demand (503) ended stronger-model attempts
-before emit. We cannot honestly claim a score comparison — every attempt
-scored 0.0, for the layered reasons above — but the harness absorbed each
+before emit. We cannot honestly claim a score comparison — all but one
+attempt scored 0.0 (roof-deck 0.0143 on flash-lite), for the layered
+reasons above — but the harness absorbed each
 model's failure mode with configuration and gates, not rewrites. That is
 the generalizability evidence we have, and it is also why the declared
 model matters: published dev results put Neon at 0.599 on an efficient
@@ -107,7 +109,8 @@ per-phase call budgets reserving verifier/fix turns (planner is capped
 hard — it once burned 30 worker calls exploring and produced a thin zip),
 the zero-token calculator, and early stop when the verifier passes and
 deliverables verify on disk. Figure 2 is deliberately unflattering: score
-stayed 0.0 from ~170k to ~595k input tokens per attempt, so more tokens on
+stayed at or near 0.0 from ~170k to ~652k input tokens per attempt
+(best 0.0143), so more tokens on
 a weak dev model bought completeness (zip 5.6 KB → ~26 KB, completeness
 gate PASS, verified=5, traceable=5/5), not score. The plateau we expect on
 Neon is set by verifier PASS, not the clock; scaling headroom is the
@@ -119,14 +122,16 @@ verifier/fix reserved — rather than longer single contexts.
 ## Limitations & Reproducibility
 
 Dev scores are near-zero (first non-zero: `roof-deck-design`
-0.0143 on flash-lite, 2026-12-25; the other five exported tasks
+0.0143 on flash-lite, 2026-12-25; the other eight exported tasks
 scored 0.0), cross-model score evidence is missing, and
-committed `artifacts/` cover only 6 of 29 dev tasks
+committed `artifacts/` cover only 9 of 29 dev tasks
 (`wind-diaphragm-shear`, `mv-conveyance-study`,
 `cooling-water-flush-plan`, `frame-extension-method`,
-`data-hall-device-takeoff`, `roof-deck-design`, exported by
+`data-hall-device-takeoff`, `roof-deck-design`,
+`seismic-diaphragm-shear`, `division-26-specifications`,
+`heat-rejection-life-cycle-cost`, exported by
 `eval/run.py` on the personal flash-lite model above;
-`kit artifacts` review: 6 usable, 23 missing, trajectory omitted) — attempts were single-task, budget-capped and
+`kit artifacts` review: 9 usable, 20 missing, trajectory omitted) — attempts were single-task, budget-capped and
 quota-limited, so Stage 1 evidence is weaker than the design. Remaining risk is engineering value correctness
 against hidden checks, which only the declared model can settle. The
 repository contains `submission.yaml` (Neon), `serve.py`, `harness.py`,

@@ -105,6 +105,18 @@ ATTEMPTS = [
     ("stronger 429", "3.8-flash", 0, 21504, 0.0, "Serving / quota"),
     ("traceability", "flash-lite", 365, 25679, 0.0,
      "Value correctness"),
+    ("frame export", "flash-lite", None, 9839, 0.0,
+     "Value correctness"),
+    ("takeoff export", "flash-lite", None, 4015, 0.0,
+     "Value correctness"),
+    ("roof-deck export", "flash-lite", None, 15855, 0.014286,
+     "Content validity"),
+    ("seismic export", "flash-lite", 410, 19054, 0.0,
+     "Deliverable discipline"),
+    ("division-26 export", "flash-lite", 383, 1810, 0.0,
+     "Deliverable discipline"),
+    ("heat-rejection export", "flash-lite", 652, 8223, 0.0,
+     "Value correctness"),
 ]
 
 
@@ -121,7 +133,7 @@ def score_cost():
     a1.set_xlabel("input tokens per attempt (thousands, approx.)")
     a1.set_ylabel("dev task score")
     a1.set_ylim(-0.06, 0.72)
-    a1.set_title("Score vs cost: honest zeros", fontweight="bold")
+    a1.set_title("Score vs cost: near-zero (best 0.0143,\nroof-deck; tokens n/a for that run)", fontweight="bold", fontsize=10)
     a1.legend(fontsize=7.5, loc="center right")
     a1.grid(alpha=0.25)
     labels = [a[0] for a in ATTEMPTS if a[3] and a[3] < 100000]

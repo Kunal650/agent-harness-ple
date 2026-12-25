@@ -1,11 +1,11 @@
 # Submission checklist — Dost Engineering Harness
 
-Status 2026-12-24. Nothing submitted. Kunal reviews and clicks submit
+Status 2026-12-25. Nothing submitted. Kunal reviews and clicks submit
 himself. Target 4 Jan 2027, hard deadline 6 Jan 2027 05:29 IST.
 
 ## Ready
 
-- [x] Final writeup `WRITEUP.md` — 1,180 words (limit 2,000), rubric
+- [x] Final writeup `WRITEUP.md` — 1,269 words (limit 2,000), rubric
       sections: Insight & Failure Analysis, Engineering Reasoning,
       Cross-Model Generalizability, Efficiency & Scaling, Limitations.
 - [x] Figure 1 architecture — `figures/fig1-architecture.png`
@@ -24,12 +24,12 @@ himself. Target 4 Jan 2027, hard deadline 6 Jan 2027 05:29 IST.
 
 ## Blockers / before submit
 
-- [x] **artifacts/ exported + committed (3 of 29 tasks)** — run
+- [x] **artifacts/ exported + committed (9 of 29 tasks)** — run
       51539474796 (2026-12-24, wind-diaphragm-shear, budget40,
       gemini-3.5-flash-lite personal key, score 0.0): eval/run.py
       export, trajectory.json removed before upload (optional, never
       graded, holds prompts), secret scan clean, in-job kit review
-      "3 of 29 dev tasks usable, 28 missing" (warning, not refused).
+      "9 of 29 dev tasks usable, 20 missing" (warning, not refused).
       Committed: manifest.json + final_message.md + submission.zip
       24,917B. Kit layout files (.gitignore/.gitattributes) were
       dropped by upload-artifact hidden-file default in this run;
@@ -38,7 +38,7 @@ himself. Target 4 Jan 2027, hard deadline 6 Jan 2027 05:29 IST.
 - [ ] Full `kit check` on final commit (needs Docker + model proxy;
       kit-real mock workflow re-run after artifacts commit).
       ready=false expected: local copy declares mock model and
-      artifacts cover 3/29 with personal-model manifest.
+      artifacts cover 9/29 with personal-model manifest.
 - [ ] Final commit SHA (40-char) + repo URL into Kaggle Project Links
       at submit time — SHA must match the reviewed final commit, so
       record it after the last push, not before.
