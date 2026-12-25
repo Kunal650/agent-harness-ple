@@ -118,12 +118,15 @@ verifier/fix reserved — rather than longer single contexts.
 
 ## Limitations & Reproducibility
 
-Dev scores are zero, cross-model score evidence is missing, and
-committed `artifacts/` cover only 3 of 29 dev tasks
+Dev scores are near-zero (first non-zero: `roof-deck-design`
+0.0143 on flash-lite, 2026-12-25; the other five exported tasks
+scored 0.0), cross-model score evidence is missing, and
+committed `artifacts/` cover only 6 of 29 dev tasks
 (`wind-diaphragm-shear`, `mv-conveyance-study`,
-`cooling-water-flush-plan`, exported by `eval/run.py` on the personal
-flash-lite model above; `kit artifacts` review: 3 usable, 26 missing,
-trajectory omitted) — attempts were single-task, budget-capped and
+`cooling-water-flush-plan`, `frame-extension-method`,
+`data-hall-device-takeoff`, `roof-deck-design`, exported by
+`eval/run.py` on the personal flash-lite model above;
+`kit artifacts` review: 6 usable, 23 missing, trajectory omitted) — attempts were single-task, budget-capped and
 quota-limited, so Stage 1 evidence is weaker than the design. Remaining risk is engineering value correctness
 against hidden checks, which only the declared model can settle. The
 repository contains `submission.yaml` (Neon), `serve.py`, `harness.py`,

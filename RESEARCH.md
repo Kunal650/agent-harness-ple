@@ -451,3 +451,21 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   committed (would downgrade wind artifact); in-job kit artifacts
   3/29 usable. No retry (503 stop), no batch (score=0). Stronger
   flash serving failed 3/3 attempts (503/429/503).
+
+## Artifacts export x3 (2026-12-25) — first non-zero dev score
+- Sequential budget40 flash-lite export runs, original first-account
+  key only (secret updated_at unchanged 2026-12-22T14:21:25Z), no 429:
+  frame-extension-method (Civil, checks) run 51729153631 score 0.0,
+  emit_calls=10, model_calls=37, SPEC_RICHNESS rich=True (6 traceable
+  key_results), COMPLETENESS PASS, zip 9839B.
+  data-hall-device-takeoff (Electrical, checks) run 51730548095
+  score 0.0, emit_calls=8, model_calls=33, COMPLETENESS PASS,
+  zip 4015B.
+  roof-deck-design (Structural, checks) run 51732115412 score
+  **0.014286** — first non-zero dev score; emit_calls=10,
+  model_calls=37, zip 15855B, COMPLETENESS FAIL only
+  roof_deck_plan.dxf:tiny193 (generic DXF, no template preserved).
+- Merged 3 sanitized exports + manifest union: artifacts now 6/29
+  dev tasks, trajectory absent, secret scan clean. Kit-real verify
+  on commit. Next: more exports same way + DXF generic-size floor,
+  stronger retry low-demand only, Kunal submit target 4 Jan.
