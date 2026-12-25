@@ -595,6 +595,72 @@ def test_template_xlsx_fill_preserves_structure():
     assert cover[(1, 1)]["value"] == 218.5           # beside label
 
 
+def test_generic_dxf_floor_rich_entities():
+    # Run 51732115412 (roof-deck, score 0.014286) failed
+    # COMPLETENESS on roof_deck_plan.dxf:tiny193: 1-2 spec
+    # entities + no template -> 193B generic DXF. Generic DXF
+    # must now always be a rich sheet (frame/grid/dims/title/
+    # notes), several KB, whatever the spec carries.
+    import subprocess
+    import tempfile
+    import time
+    import zipfile
+    cases = [
+        {},
+        {"title": "Roof deck",
+         "drawing": {"lines": [[0, 0, 1, 1]], "texts": []}},
+        {"title": "Roof deck design",
+         "summary": "Steel roof deck check.",
+         "key_results": [{"name": "Deck shear", "value": 12.5,
+                          "unit": "kN/m",
+                          "source": "input.xlsx sheet Plan cell B2"}],
+         "drawing": {"lines": [{"x1": "0", "y1": "0", "x2": "30",
+                                "y2": "12", "label": "DECK",
+                                "layer": "PLAN"}],
+                     "texts": [{"x": 1, "y": 13,
+                                "text": "ROOF PLAN"}]}},
+    ]
+    for spec in cases:
+        out = generate_from_spec(spec, ["roof_deck_plan.dxf"])[
+            "roof_deck_plan.dxf"]
+        text = out.decode()
+        assert validate_deliverable("roof_deck_plan.dxf", out)[0]
+        assert len(out) >= 2500, len(out)
+        assert text.count("\nLINE\n") >= 20, text.count("\nLINE\n")
+        assert text.count("\nTEXT\n") >= 12
+        for layer in ("FRAME", "GRID", "DIMS", "NOTES", "TITLE"):
+            assert layer in text, layer
+    rich = generate_from_spec(cases[2], ["roof_deck_plan.dxf"])[
+        "roof_deck_plan.dxf"].decode()
+    assert "Deck shear: 12.5 kN/m" in rich
+    assert "ROOF PLAN" in rich and "DECK" in rich
+    empty = generate_from_spec({}, ["plan.dxf"])["plan.dxf"].decode()
+    assert "SCHEMATIC ONLY" in empty
+    # Packaging: a pre-existing tiny-but-valid DXF (193B class)
+    # is repaired to the rich generic sheet, completeness PASS.
+    with tempfile.TemporaryDirectory() as td:
+        os.makedirs(os.path.join(td, "output"))
+        tiny = (b"0\nSECTION\n2\nENTITIES\n0\nLINE\n8\nPLAN\n"
+                b"10\n0.0\n20\n0.0\n30\n0.0\n11\n1.0\n21\n1.0\n"
+                b"31\n0.0\n0\nENDSEC\n0\nEOF\n")
+        assert len(tiny) < 250
+        with open(os.path.join(td, "output", "diaphragm_plan.dxf"),
+                  "wb") as f:
+            f.write(tiny)
+        with open(os.path.join(td, "output", "_spec.json"), "w") as f:
+            json.dump(MOCK_SPEC, f)
+        dels = ["output/submission.zip"] + WANTED5
+        script = package_script(dels, time.time() - 60, td)
+        r = subprocess.run(["bash", "-c", script], cwd=td,
+                           capture_output=True, text=True)
+        assert "REPAIR diaphragm_plan.dxf tiny" in r.stdout, \
+            r.stdout + r.stderr
+        assert "COMPLETENESS PASS" in r.stdout, r.stdout
+        with zipfile.ZipFile(os.path.join(
+                td, "output", "submission.zip")) as z:
+            assert len(z.read("diaphragm_plan.dxf")) >= 2500
+
+
 def test_template_dxf_fill_preserves_structure():
     from harness import fill_from_template, inspect_template
     template = (
@@ -1159,6 +1225,7 @@ if __name__ == "__main__":
     test_spec_depth_gate_and_doc_floors()
     test_early_emit_forced()
     test_template_xlsx_fill_preserves_structure()
+    test_generic_dxf_floor_rich_entities()
     test_template_dxf_fill_preserves_structure()
     test_template_dxf_edge_cases()
     test_discover_and_package_template()
