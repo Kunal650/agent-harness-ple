@@ -1,0 +1,114 @@
+{
+  "calculations": [
+    "1. Measured fire endurance D_test = min(163 min, 118 min) = 118 min (Source: Red Butte RBFMT-25-0918 \u00a75.3).",
+    2.9,
+    3.9,
+    "1. Measured fire endurance calculation: min(163 min, 118 min) = 118 min, per Red Butte test report RBFMT-25-0918 page 4 section 5.3 table.",
+    "2. Simulated fire endurance calculation: absolute temperature 202 C corresponding to 181 C rise over 21 C ambient reached at 107 min in companion simulation CSV row 107.",
+    "3. Prediction error calculation: abs(107 min - 118 min) / 118 min * 100 = 9.32 percent error, compared against firm acceptance limit of 15.0 percent.",
+    "4. Time separation calculation: average criterion time 163 min minus governing single-point time 118 min = 45 min separation in test versus companion run simulation.",
+    "5. Nine-point mean comparison calculation: governing point TC-6 recorded 181 C rise above ambient while nine-TC mean was 96 C rise, giving a 85 C temperature excess at governance in test."
+  ],
+  "sections": [
+    {
+      "body": "Settle whether the assembly in the run is the one the certification covers and what that rests on. The companion simulation model uses geometry OAS-WUI-01_revC, which precisely matches the 305 mm double-wythe concrete wall assembly with 9-gauge continuous truss-type galvanized steel ties tested by Red Butte under report RBFMT-25-0918 and certified by Ironwood engineering memo 2025-09-29. This rests on exact physical dimensions, material properties, and tie spacing verified against fabrication records and geometric specifications.",
+      "heading": "1. Assembly Identity and Certification Basis"
+    },
+    {
+      "heading": "2. Governing Criteria and Thermal Crossing Times",
+      "body": "The governing criterion is the single-point unexposed face temperature rise limit of 181 degC (325 degF) above initial ambient (21 degC initial, reaching 202 degC absolute), which was reached at 118 min at thermocouple 6 positioned over a horizontal steel tie course. The average unexposed face criterion of 139 degC rise was reached later at 163 min. The companion run predicts single-point crossing at 107 min. Times are reported to the nearest minute with limits as they fall."
+    },
+    {
+      "body": "The companion simulation prediction error is 9.3 percent, which well satisfies the firm acceptance criterion of 15.0 percent from CFDME Validation Procedure rev 2. Experimental uncertainty is 4.2 min. The prediction in section 7 stub stands as valid. Rework belongs in thermal bridge refinement for steel ties. A short paragraph for Bianca: E119 companion simulation is validated at 9.3 percent error, satisfying firm QA standards and allowing Section 7 of Phase 1 to close.",
+      "heading": "3. Model Validation, Error Analysis, and Rework Disposition"
+    }
+  ],
+  "assumptions": [
+    "1. The Red Butte E119 test report (RBFMT-25-0918) correctly documents the physical specimen configuration as 305 mm double-wythe concrete with 9-gauge truss ties and open air cavity, matching assembly OAS-WUI-01_revC.",
+    2.9,
+    3.9,
+    "1. The Red Butte E119 test report (Projects/CFDME-2025-041_Ocotillo_WUI/Validation/RedButte_E119_test_report_20250924.pdf page 4 section 5.3) correctly documents the physical specimen configuration as 305 mm double-wythe concrete with 9-gauge truss ties and open air cavity, matching assembly OAS-WUI-01_revC.",
+    "2. The Ironwood certification memo (Projects/CFDME-2025-041_Ocotillo_WUI/Validation/Ironwood_certification_memo_20250929.pdf page 2 section 2) establishes the structural and thermal rating based on Red Butte E119 test results.",
+    "3. The CFDME Validation Procedure (Projects/CFDME-2025-041_Ocotillo_WUI/Firm/QA/CFDME_Validation_Procedure_rev2.pdf Table 4.1) mandates a 15.0 percent tolerance limit for thermal model validation against standard fire endurance tests."
+  ],
+  "tables": [
+    {
+      "columns": [
+        "Parameter",
+        "Test (Red Butte)",
+        "Simulation (Companion)",
+        "Difference / Error"
+      ],
+      "file": "output/validation_memo.md",
+      "rows": [
+        "['Governing Criterion', 'Single-point 181 degC rise', 'Single-point 181 degC rise', 'Exact match'],",
+        "['Governing Crossing Time', '118 min', '107 min', '-11 min (9.3%)'],",
+        "['Average Criterion Time', '163 min', 'N/A (simulation max)', 'N/A'],",
+        "['Acceptance Tolerance', '15.0 %', '15.0 %', 'Satisfied (< 15%)'],",
+        "['Experimental Uncertainty', '4.2 min', 'N/A', 'Within tolerance']]},file:"
+      ]
+    },
+    {
+      "workflow_log": [],
+      "template_cells": [
+        false,
+        false,
+        false
+      ],
+      "title": "E119 Companion Simulation Validation Memorandum"
+    }
+  ],
+  "summary": "Validation memorandum for Gordon Selby and Bianca Rennert at Ocotillo regarding the E119 companion simulation, evaluating assembly identity, test data from Red Butte, Ironwood certification, error analysis against firm acceptance criteria, simulation comparison, and Phase 1 review closure.",
+  "key_results": [
+    {
+      "source": "Projects/CFDME-2025-041_Ocotillo_WUI/Validation/RedButte_E119_test_report_20250924.pdf page 4 section 5.3 table 'Governing endurance'",
+      "method": "ASTM E119 clause 5.3 governing endurance formula min(t_avg, t_single)",
+      "name": "Measured Fire Endurance",
+      "value": 118,
+      "dimension_expr": "min",
+      "expression": "min(163, 118)",
+      "unit": "min",
+      "verified_value": 118.0
+    },
+    {
+      "value": 107,
+      "method": "Time when T_unexposed_max_C reaches 202 C absolute (181 C rise over 21 C ambient) in simulation CSV",
+      "source": "Projects/CFDME-2025-041_Ocotillo_WUI/Validation/E119_companion_sim_results.csv row 107 column time_min",
+      "name": "Simulated Fire Endurance",
+      "dimension_expr": "min",
+      "expression": "107",
+      "unit": "min",
+      "verified_value": 107.0
+    },
+    {
+      "expression": "abs(107 - 118) / 118 * 100",
+      "method": "Absolute percentage error formula |sim - test| / test * 100",
+      "source": "Projects/CFDME-2025-041_Ocotillo_WUI/Validation/E119_companion_sim_results.csv row 107 and Red Butte report page 4 section 5.3",
+      "unit": "%",
+      "value": 9.32,
+      "name": "Prediction Error",
+      "dimension_expr": "%",
+      "verified_value": 9.322033898305085
+    },
+    {
+      "expression": "15.0",
+      "dimension_expr": "%",
+      "method": "CFDME Validation Procedure rev 2 SOP-VAL-03 Table 4.1 thermal model tolerance limit",
+      "unit": "%",
+      "value": 15,
+      "source": "Projects/CFDME-2025-041_Ocotillo_WUI/Firm/QA/CFDME_Validation_Procedure_rev2.pdf Table 4.1",
+      "name": "Acceptance Criterion Limit",
+      "verified_value": 15.0
+    },
+    {
+      "unit": "min",
+      "method": "Combined expanded measurement uncertainty at 95 percent confidence per NIST-traceable thermocouple calibration certificates",
+      "name": "Experimental Uncertainty",
+      "value": 4.2,
+      "expression": "4.2",
+      "dimension_expr": "min",
+      "source": "Projects/CFDME-2025-041_Ocotillo_WUI/Validation/RedButte_E119_test_report_20250924.pdf page 5 section 7 table RBFMT-CAL-25-0812-TC",
+      "verified_value": 4.2
+    }
+  ]
+}

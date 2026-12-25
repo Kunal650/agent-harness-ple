@@ -517,3 +517,13 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   11/29 dev tasks, trajectory absent, secret scan clean. Kit-real
   verify on commit. Next: more exports same way, stronger retry
   low-demand only, Kunal submit target 4 Jan.
+
+## Artifacts export x1 (2026-12-25, third batch) — quota stop
+- fire-test-validation-memo run 51746703376 budget40 flash-lite
+  export, original first-account key only (secret timestamp
+  unchanged): job success 22m8s, score 0.0, seconds=1067,
+  tool_calls=26 write_file=4 emit=0, late HTTP 429 quota exceeded.
+  Planned second export (foundation-strategy) NOT run — stop-on-429.
+- Merged sanitized export + manifest union = 12/29 dev tasks,
+  no trajectory/secrets. In-job kit artifacts 12 of 29 usable,
+  17 missing. Kit-real verify on commit.

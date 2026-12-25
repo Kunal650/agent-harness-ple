@@ -124,7 +124,7 @@ verifier/fix reserved — rather than longer single contexts.
 Dev scores are near-zero (first non-zero: `roof-deck-design`
 0.0143 on flash-lite, 2026-12-25; the other eight exported tasks
 scored 0.0), cross-model score evidence is missing, and
-committed `artifacts/` cover only 11 of 29 dev tasks
+committed `artifacts/` cover only 12 of 29 dev tasks
 (`wind-diaphragm-shear`, `mv-conveyance-study`,
 `cooling-water-flush-plan`, `frame-extension-method`,
 `data-hall-device-takeoff`, `roof-deck-design`,

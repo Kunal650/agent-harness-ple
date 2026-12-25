@@ -797,3 +797,17 @@ Fallback 27 Dec unchanged.
   11/29 dev tasks, trajectory absent, secret scan clean. Kit-real
   verify on commit. Next: more exports same way (each missing = 0),
   stronger retry low-demand only, Kunal submit target 4 Jan.
+
+## Artifacts export x1 (2026-12-25, third batch) — quota stop
+- fire-test-validation-memo run 51746703376 budget40 flash-lite
+  export, original first-account key only (secret updated_at
+  unchanged 2026-12-22T14:21:25Z): job success 22m8s, score 0.0,
+  seconds=1067, traj tool_calls=26 write_file=4 emit=0. Late-phase
+  HTTP 429 quota exceeded after retries — daily flash-lite quota
+  reached, so the planned second export (foundation-strategy) was
+  NOT run (stop-on-429 rule).
+- Merged sanitized export + manifest union: artifacts now 12/29
+  dev tasks, trajectory absent, secret scan clean. In-job kit
+  artifacts review: 12 of 29 usable, 17 missing. Kit-real verify
+  on commit. Next: more exports on fresh quota, Kunal submit
+  target 4 Jan.
