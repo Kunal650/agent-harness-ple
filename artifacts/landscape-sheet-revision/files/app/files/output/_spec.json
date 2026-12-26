@@ -1,0 +1,98 @@
+{
+  "key_results": [
+    {
+      "dimension_expr": "ft",
+      "unit": "ft",
+      "source": "Design-Drafting/Landscape/DSR_Ph3_Turf_Planting_Tabulation.xlsx sheet 'Frontage & Trees' rows 6 to 9 label 'Phase 3 Street Frontage Summary'",
+      "expression": "2560 + 1180 + 420",
+      "name": "Total Phase 3 Street Frontage",
+      "method": "Sum of street frontage segments from tabulation sheet",
+      "verified_value": 4160.0,
+      "value": 4160.0
+    },
+    {
+      "unit": "count",
+      "dimension_expr": "count",
+      "source": "Design-Drafting/Landscape/DSR_Ph3_Turf_Planting_Tabulation.xlsx sheet 'Frontage & Trees' row 18 label 'Standard Referenced on Landscape Sheets'",
+      "expression": "4160 / 20",
+      "method": "Clark County 1 tree per 20 ft canopy standard division",
+      "name": "Required Street Trees",
+      "verified_value": 208.0,
+      "value": 208.0
+    },
+    {
+      "dimension_expr": "count",
+      "name": "Current Trees Shown on Plans",
+      "expression": "18 + 22 + 18",
+      "method": "Sum of species tree counts shown on plans",
+      "source": "Design-Drafting/Landscape/DSR_Ph3_Turf_Planting_Tabulation.xlsx sheet 'Frontage & Trees' rows 16 to 18 label 'Tree Species Distribution \u2014 Phase 3'",
+      "unit": "count",
+      "verified_value": 58.0,
+      "value": 58.0
+    },
+    {
+      "expression": "208 - 58",
+      "method": "Subtraction of shown trees from required street trees",
+      "source": "Correspondence/Agency/CC-PW_1stReview_Comments_10092026.pdf page 3 comment L-4",
+      "name": "Tree Deficit for L-4 Revision",
+      "dimension_expr": "count",
+      "unit": "count",
+      "verified_value": 150.0,
+      "value": 150.0
+    },
+    {
+      "name": "Target Resubmittal Date",
+      "expression": "11 + 30 + 2026",
+      "source": "Correspondence/DSR_Ph3_internal_design_coordination.eml message dated 10/09/2026 subject 'DSR Ph3 first submittal coordination'",
+      "dimension_expr": "-",
+      "method": "Schedule milestone calculation for December recordation",
+      "unit": "-",
+      "verified_value": 2067.0,
+      "value": 2067.0
+    },
+    {
+      "source": "Correspondence/DSR_Ph3_Resubmittal_Tracker.xlsx sheet 'Cover' cell B14 label '30 comments transcribed from CC-PW letter'",
+      "expression": "30 * 1",
+      "name": "Total Review Comments",
+      "method": "Transcribed comment count from review letter tracking sheet",
+      "unit": "count",
+      "dimension_expr": "count",
+      "verified_value": 30.0,
+      "value": 30.0
+    }
+  ],
+  "summary": "Memorandum to Callaway Land Partners (Attn: Garrett Nokes) dated 10/31/2026 regarding the Desert Sage Ranch Phase 3 L-4 street tree revision and 11/30/2026 resubmittal schedule. Analyzes street frontage (4,160 ft), tree deficit (150 count), legal turf exemption (AB 356), and confirms schedule commitment for the 12/18 recordation runway.",
+  "calculations": [
+    "Total street frontage is 4,160 lf across Windmill Ln, Interior Collector, and Rainbow Blvd per Design-Drafting/Landscape/DSR_Ph3_Turf_Planting_Tabulation.xlsx sheet 'Frontage & Trees' rows 6-9.",
+    "Required street trees per County standard of 1 tree per 20 lf of dedicated street frontage: 4160 lf / 20 lf/tree = 208 trees (CC-Shade Canopy Guidance & Sheet L-1 General Note 6).",
+    "Trees currently shown on Phase 3 landscape plans: 58 trees (CHL: 18, PAR: 22, PBR: 18) per Design-Drafting/Landscape/DSR_Ph3_Turf_Planting_Tabulation.xlsx sheet 'Frontage & Trees' rows 16-18, 22.",
+    "Tree deficit requiring L-4 revision: 208 required trees - 58 shown trees = 150 additional trees needed per CC-PW 1st Review Comment L-4.",
+    "Schedule check: CCPW review comments issued 10/09/2026, internal draft matrix due 10/23, clean revised sheets and matrix due 11/13, full resubmittal due 11/30/2026 to hold December recordation date.",
+    "Total street frontage is 4160 ft across Windmill Ln, Interior Collector, and Rainbow Blvd per Design-Drafting/Landscape/DSR_Ph3_Turf_Planting_Tabulation.xlsx sheet 'Frontage & Trees' rows 6-9.",
+    "Required street trees per County standard of 1 tree per 20 ft of dedicated street frontage: 4160 ft / 20 ft = 208 count (CC-Shade Canopy Guidance & Sheet L-1 General Note 6).",
+    "Trees currently shown on Phase 3 landscape plans: 58 count (CHL: 18, PAR: 22, PBR: 18) per Design-Drafting/Landscape/DSR_Ph3_Turf_Planting_Tabulation.xlsx sheet 'Frontage & Trees' rows 16-18, 22.",
+    "Tree deficit requiring L-4 revision: 208 required - 58 shown = 150 count per CC-PW 1st Review Comment L-4 in Correspondence/Agency/CC-PW_1stReview_Comments_10092026.pdf.",
+    "Schedule check: CCPW review comments issued 10/09/2026, internal draft matrix due 10/23, clean revised sheets and matrix due 11/13, full resubmittal due 11/30/2026 to hold December recordation date per Correspondence/DSR_Ph3_internal_design_coordination.eml.",
+    "Review comment count: 30 comments transcribed from CC-PW letter dated 10/09/2026 per Correspondence/DSR_Ph3_Resubmittal_Tracker.xlsx sheet 'Cover' cell B14."
+  ],
+  "title": "MEMORANDUM: DSR Phase 3 L-4 Street Tree Revision & 11/30 Resubmittal Assessment",
+  "sections": [
+    {
+      "heading": "1. Executive Summary & Directive",
+      "body": "This memorandum responds to Garrett Nokes regarding the L-4 street tree revision and confirms our commitment to the 11/30/2026 resubmittal date for Desert Sage Ranch Phase 3. Per Garrett's instructions of 10/22/2026, we are treating the L-2 and L-4 items as clerical redlines against the current sheets to avoid triggering TAB review or adding project delay. Adrienne Vogel's legal memo confirms that the nonfunctional turf prohibition (AB 356) does not apply to Phase 3 single-family residential zoning, allowing us to close comment L-2 immediately without scope changes."
+    },
+    {
+      "heading": "2. Technical Analysis of L-4 Street Tree Deficit",
+      "body": "Based on the continuous street frontage measurement of 4,160 linear feet across Windmill Lane (2,560 lf), Interior Collector (1,180 lf), and Rainbow Boulevard (420 lf), Clark County Public Works requires 208 street trees at the standard of one tree per twenty linear feet. Currently, the landscape sheets (L-1 and L-2) show 58 street trees, resulting in a deficit of 150 trees. To resolve comment L-4, Ocotillo Landscape Studio must update Sheet L-4 and the plant schedule to incorporate the 150 additional trees, and simultaneously adjust the irrigation demand worksheets and water budget."
+    },
+    {
+      "heading": "3. Schedule Commitment & Action Plan",
+      "body": "We can formally commit to the 11/30/2026 resubmittal date required to hold the December recordation schedule, provided that Ocotillo delivers the revised L-4 landscape sheet and updated tabulation by November 13, 2026. Sundial will update the engineering coordination, response matrix, and dry utility composite accordingly. All disciplines must adhere strictly to the November 13 internal deadline to ensure complete package assembly and timely delivery to Yeoman and County Public Works by November 30, 2026."
+    }
+  ],
+  "assumptions": [
+    "1. Street frontage measurements from the approved improvement plans and tentative map exhibit remain unchanged for the L-4 revision.",
+    "2. Legal counsel Adrienne Vogel's memorandum correctly establishes that AB 356 nonfunctional turf restrictions do not apply to Phase 3 R-2 single-family zoning.",
+    "3. Ocotillo Landscape Studio can complete the L-4 tree count revision and irrigation adjustments within the two-week window ending November 13, 2026."
+  ]
+}

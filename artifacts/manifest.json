@@ -1,22 +1,22 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-25T07:44:30Z",
+  "created": "2026-12-26T08:18:16Z",
   "harness": {
     "name": "dost-engineering-harness",
     "model_api": "openai-compatible/gemini-3.5-flash-lite",
-    "tree": "abf4dac1d628b18cff32312c6946dab0f052c7a195109f48d01e1694242ea425",
+    "tree": "fdcd2bfaadfb82c6a7552fed5e7a7600bc6b05b691de7e3b418c6ef8a9e5ae78",
     "files": {
       ".github/workflows/dev-smoke.yml": "100644 8063c808b54273f849c383ed8ac59fd66df5fb56",
       ".github/workflows/eval-dev.yml": "100644 2085fd47cc973fdc3d3a4dfe4a7d795ac423515b",
       ".github/workflows/kit-check.yml": "100644 538a97d7d5e2e22bd0c0fd358e5a7e78049f53d8",
       ".github/workflows/kit-real.yml": "100644 7d8d797d509f416e724beb048f049a6b27e8cc11",
       ".gitignore": "100644 0b00dbc97021b8fc9d1e4896cd147612bf241178",
-      "DESIGN.md": "100644 06f1964158ef93796f240e58afdd70a433bc8ff8",
+      "DESIGN.md": "100644 72d9f5d78fbbc5a2f517d9d0cf92fdabb02fd6ed",
       "KUNAL-STEPS.md": "100644 db8dbf64f0878862d924ae59e418903250416d52",
       "LICENSE": "100644 d645695673349e3947e8e5ae42332d0ac3164cd7",
       "README.md": "100644 fc6363be1b611d2e876c6326d98d2fa7ba3eca37",
-      "RESEARCH.md": "100644 b167306d008f89c7a915f07b690e16312c7a6b7e",
+      "RESEARCH.md": "100644 b791e94b356e7fb42b7d3efd3368c9b2ae28f25e",
       "ci/Dockerfile.serve": "100644 dbe9a54d34305a4fe8bd05670bb5d590b9f1aa2a",
       "ci/mock_evaluator.py": "100644 d0406c5248dcd265cf1b8c70382924ba4601369d",
       "ci/mock_model.py": "100644 81bf3c09705ab3220451c6938823f78b332c8c16",
@@ -27,15 +27,15 @@
       "serve.py": "100644 4c55e13b9f0875cb1d63a21810ffa85647287429",
       "submission.yaml": "100644 d3aea0688993a3cf8316aa8c8422f7b08f6a02df",
       "tests/test_harness.py": "100644 8a92a350e1e99f1b08ab7fe14a389fac8478c462",
-      "writeup/SUBMIT-CHECKLIST.md": "100644 de09fb842c173ab36d97f4947de484710e84b768",
-      "writeup/WRITEUP.md": "100644 9c3f440124c682bad7043082d04c25be5a4be725",
+      "writeup/SUBMIT-CHECKLIST.md": "100644 5985c1d9c94ba27077d8f1b62f45b1ab5d07a0a9",
+      "writeup/WRITEUP.md": "100644 41ebd120f98e49523d048a6ad16f27683f9e379e",
       "writeup/cover.png": "100644 83d5cf6738b8be83ceb5f8fa97e79ee506c0ed2a",
       "writeup/figures/fig1-architecture.png": "100644 1edd2e23d32293e7cf7c4f781047f430418d8e4f",
       "writeup/figures/fig2-score-vs-cost.png": "100644 e200c6c3f6bd093ea97a734e4d8b777312034615",
       "writeup/figures/fig3-failure-breakdown.png": "100644 1793ad0223a6b000efc1b19c8bdf9554d7823be5",
       "writeup/make_figures.py": "100644 c1cabca0d6324d4b4e8df00031abe1cd753af873"
     },
-    "commit": "04a80f066a93ac0a4ae2064eafe1025ffe28e0d0",
+    "commit": "6ef9eb4ba66d87857b4db9a4de33ca8d72ec06cd",
     "dirty": false
   },
   "tasks": {
@@ -194,17 +194,91 @@
       "skipped": []
     },
     "fire-test-validation-memo": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "eval-out",
       "trial": "fire-test-validation-memo__wtj9d9S",
       "ended": "ok",
       "reward": 0.0,
       "tree": "abf4dac1d628b18cff32312c6946dab0f052c7a195109f48d01e1694242ea425",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {
         "app/files/output/_spec.json": "30973c11ea343e21b0978d3db063bd3af9c1f105",
         "app/files/output/validation_memo.md": "bdd7f62b3efe009549b689441e89b16f6c4e640f"
       },
       "final_message": "a3c92099995209f6b798999e347cdc9560a355d1",
+      "deleted": [],
+      "skipped": []
+    },
+    "foundation-strategy": {
+      "run": "eval-out",
+      "trial": "foundation-strategy__fqNnSrE",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "fdcd2bfaadfb82c6a7552fed5e7a7600bc6b05b691de7e3b418c6ef8a9e5ae78",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "filesystem/dc_structural__foundation_strategy__blind/output/submission.zip": "c12fd98fdb7eb0dac9ae1962ed4e755deca0319f"
+      },
+      "final_message": "3e560e39c11f5de80cc92337b0e11bf593713d3a",
+      "deleted": [],
+      "skipped": []
+    },
+    "data-hall-mep-routing-offset": {
+      "run": "eval-out",
+      "trial": "data-hall-mep-routing-offset__dCvZFAe",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "fdcd2bfaadfb82c6a7552fed5e7a7600bc6b05b691de7e3b418c6ef8a9e5ae78",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "app/files/dc_model__hall_seed005_d100__mep_routing/output/solution.py": "2b636ad121304832170428073a79f3c18696dd95"
+      },
+      "final_message": "526dc55cc588a7b2358187fa1799d2de0efd88db",
+      "deleted": [],
+      "skipped": []
+    },
+    "landscape-sheet-revision": {
+      "run": "eval-out",
+      "trial": "landscape-sheet-revision__9hjbMeo",
+      "ended": "ok",
+      "reward": 0.025974,
+      "tree": "fdcd2bfaadfb82c6a7552fed5e7a7600bc6b05b691de7e3b418c6ef8a9e5ae78",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "app/files/output/_spec.json": "c1c96e11b8faf3e7e4e3c17ae255f894a9ccafc8"
+      },
+      "final_message": "9c46bb5d5abfd39918157d8bd71978ea4833c943",
+      "deleted": [],
+      "skipped": []
+    },
+    "engineers-estimate-check": {
+      "run": "eval-out",
+      "trial": "engineers-estimate-check__4CHuXpC",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "fdcd2bfaadfb82c6a7552fed5e7a7600bc6b05b691de7e3b418c6ef8a9e5ae78",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "app/tools/.apps_data/.coordinator/config/config.json": "f7b7354d29a0cf2c3ed1d97a7e92fc3782b2c6eb",
+        "filesystem/output/Memo_to_Callaway_2026-10-31.docx": "2748f7db45f8c8c6aacffbb2b792e3bbffa383cd",
+        "filesystem/output/_spec.json": "9e26dfeeb6e641a33dae4961196235bdb965b21b"
+      },
+      "final_message": "ffecfd22238c8c1c04c993824f5cddd2cee25251",
+      "deleted": [],
+      "skipped": []
+    },
+    "footing-settlement-verification": {
+      "run": "eval-out",
+      "trial": "footing-settlement-verification__dqYerG3",
+      "ended": "ok",
+      "reward": 0.032258,
+      "tree": "fdcd2bfaadfb82c6a7552fed5e7a7600bc6b05b691de7e3b418c6ef8a9e5ae78",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "filesystem/_notes.md": "9a2687012a816803fbad000bb0bc1306920a4ea7",
+        "filesystem/output/Thelbridge_Verification_Memo_Item051_BlockC.docx": "3559261077f89e9d4cf2799559bcc76821441d8a",
+        "filesystem/output/_spec.json": "e1b4265ca16f1753dd18c3d709222ca75fc6d143"
+      },
+      "final_message": "6814a914632dcdfb4fb23a974f4d7bd006a318f8",
       "deleted": [],
       "skipped": []
     }

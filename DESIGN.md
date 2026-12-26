@@ -811,3 +811,28 @@ Fallback 27 Dec unchanged.
   artifacts review: 12 of 29 usable, 17 missing. Kit-real verify
   on commit. Next: more exports on fresh quota, Kunal submit
   target 4 Jan.
+
+## Artifacts export x6 (2026-12-26) — 17/29, two new non-zero scores
+- Sequential budget40 flash-lite export runs, original first-account
+  key only (secret updated_at unchanged 2026-12-22T14:21:25Z), no
+  HTTP 429/503 in sanitized summaries:
+  foundation-strategy run 51898717505 score 0.0, emit_calls=10,
+  model_calls=37, usable (submission.zip).
+  data-hall-mep-routing-offset run 51899954876 score 0.0,
+  emit_calls=9, model_calls=40, usable (solution.py).
+  eor-review-corrections run 51900834668 score 0.0, emit_calls=9,
+  model_calls=36 — grader failed (in-grader judge unavailable after
+  3 gradings, ~117m job), export had no task entry/files, NOT merged.
+  landscape-sheet-revision run 51913127587 score **0.025974**,
+  emit_calls=3, model_calls=38, usable.
+  engineers-estimate-check run 51914211719 score 0.0,
+  model_calls=34, usable (3 files).
+  footing-settlement-verification run 51916958597 score
+  **0.032258**, emit_calls=5, model_calls=39, usable (3 files).
+- Merged 5 usable sanitized exports + manifest union: artifacts now
+  17/29 dev tasks, trajectory absent, secret scan clean, layout
+  hidden files present. Non-zero dev scores now roof-deck-design
+  0.014286, landscape-sheet-revision 0.025974,
+  footing-settlement-verification 0.032258; rest 0.0. Kit-real
+  verify on commit. Next: more exports on fresh quota (each missing
+  = 0), Kunal submit target 4 Jan.

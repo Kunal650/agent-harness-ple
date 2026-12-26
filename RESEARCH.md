@@ -527,3 +527,16 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
 - Merged sanitized export + manifest union = 12/29 dev tasks,
   no trajectory/secrets. In-job kit artifacts 12 of 29 usable,
   17 missing. Kit-real verify on commit.
+
+## Artifacts export x6 (2026-12-26)
+- Sequential budget40 flash-lite runs, original key only, no
+  429/503: foundation-strategy 51898717505 score 0.0 emit10/model37;
+  data-hall-mep-routing-offset 51899954876 score 0.0 emit9/model40;
+  eor-review-corrections 51900834668 score 0.0 emit9/model36,
+  grader judge unavailable, export empty, not merged;
+  landscape-sheet-revision 51913127587 score **0.025974**
+  emit3/model38; engineers-estimate-check 51914211719 score 0.0
+  model34; footing-settlement-verification 51916958597 score
+  **0.032258** emit5/model39.
+- Merged 5 usable exports + manifest union = 17/29 dev tasks,
+  no trajectory/secrets. Kit-real verify on commit.

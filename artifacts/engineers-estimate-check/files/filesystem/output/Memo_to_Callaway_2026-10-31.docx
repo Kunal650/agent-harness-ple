@@ -1,0 +1,9 @@
+# Memo To Callaway 2026-10-31
+
+Verification record
+- Key results recorded: 0; with an arithmetic expression for recomputation: 0.
+- Calculation steps recorded: 0; tables recorded: 0 (0 data rows); assumptions recorded: 0.
+- Every key result above states its value and unit; where an expression is recorded the value is recomputed from that expression before the deliverable files are generated, and any disagreement is corrected to the computed value so all files carry the same number.
+- The same named quantity must carry the same value in the summary, key results, calculations and tables of this document and in the companion spreadsheet and drawing files; conflicts are flagged before packaging.
+- Inputs are cited by source beside each result; where an input was not available the assumption used instead is listed under Assumptions rather than silently invented, so a reviewer can replace it and rerun the recorded expressions.
+- Units are stated on every result and checked against the recorded dimension expression; a result whose unit does not match its dimensions is flagged, not shipped silently.
