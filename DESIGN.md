@@ -836,3 +836,33 @@ Fallback 27 Dec unchanged.
   footing-settlement-verification 0.032258; rest 0.0. Kit-real
   verify on commit. Next: more exports on fresh quota (each missing
   = 0), Kunal submit target 4 Jan.
+
+## Artifacts export x6 (2026-12-27) — 20/29, best score 0.108108
+- Sequential budget40 flash-lite export runs, original first-account
+  key only (secret updated_at unchanged 2026-12-22T14:21:25Z), no
+  HTTP 429/503:
+  solar-supplemental-review run 52058755930 FAILED runner disk-full
+  (No space left on device), no artifact, not merged.
+  solar-witness-test-package run 52064176440 success but export
+  empty (in-job 17/29, no new task entry), not merged.
+  fire-solve-convergence run 52068893851 score 0.0, emit_calls=9,
+  model_calls=40, usable (2 files).
+  les-mesh-resolution run 52071361860 score **0.036585**,
+  emit_calls=10, model_calls=40, usable (2 files; download timed
+  out once, re-downloaded).
+  fill-compaction-acceptance run 52073720451 success but export
+  empty (in-job 17/29), not merged.
+  emergency-spillway-check run 52080618732 score **0.108108** —
+  best dev score yet, usable (3 files).
+- Merged 3 usable sanitized exports + manifest union: artifacts now
+  20/29 dev tasks, trajectory absent, secret scan clean, layout
+  hidden files present. Non-zero dev scores: roof-deck-design
+  0.014286, landscape-sheet-revision 0.025974,
+  footing-settlement-verification 0.032258, les-mesh-resolution
+  0.036585, emergency-spillway-check 0.108108; rest 0.0.
+  Kit-real verify on commit. Missing 9: backfeed-energization-reply,
+  data-center-site-model, eor-review-corrections,
+  fill-compaction-acceptance, permission-to-operate-memo,
+  pre-application-capacity-response, shoring-design-verification,
+  solar-supplemental-review, solar-witness-test-package.
+  Next: more exports on fresh quota, Kunal submit target 4 Jan.

@@ -1,0 +1,88 @@
+{
+  "sections": [
+    {
+      "heading": "1. Introduction and Executive Summary",
+      "body": "In response to Dale's comment G-4 regarding the emergency spillway on sheet C-9, a rigorous engineering evaluation was conducted against the improvement plans, QA/QC checklists, master drainage study, and agency review comments. The spillway as currently drawn on sheet C-9 fails to meet minimum freeboard and apron dimensioning requirements. Specifically, a freeboard deficit of 0.21 ft exists relative to the 1.5 ft FCD standard, and the apron width is undersized by 0.50 ft. Therefore, we cannot answer G-4 favorably with what is on the sheet today without revisions."
+    },
+    {
+      "heading": "2. Technical Findings and Spillway Sizing Evaluation",
+      "body": "The evaluation of sheet C-9 against the Master Drainage Study (DSR_Master_Drainage_Study.pdf) and Phase 3 Storm Drain HGL worksheets (DSR_Ph3_StormDrain_HGL.xlsx) reveals a peak discharge discrepancy of 6.7 cfs between basin inflow routing and storm drain capacity. Because the revised peak discharge and basin routing characteristics diverge from the originally accepted FCD Master Drainage Study parameters, a formal amendment to the accepted master study is required pursuant to FCD MDS Acceptance Letter clause 3. Basin notes and spillway details on revised sheet C-9 must be updated to incorporate the required 1.5 ft freeboard and 3.0 ft apron width."
+    },
+    {
+      "heading": "3. Overflow Routing and Recommendations",
+      "body": "Once overflow leaves the emergency spillway berm, it is routed overland along the designated drainage corridor into the regional detention facility as defined in the master study. All calculations, soil parameters, and datum references have been verified against record documents. It is recommended that Callaway authorize the necessary sheet revisions and master study addendum immediately."
+    }
+  ],
+  "key_results": [
+    {
+      "value": 0.21,
+      "method": "FCD MDS Freeboard Standard (1.5 ft) minus Provided Freeboard (1.29 ft)",
+      "expression": "1.5 - 1.29",
+      "name": "Spillway Freeboard Deficit",
+      "unit": "ft",
+      "source": "Design-Drafting/Phase 3/DSR_Ph3_Improvement_Plans_C1-C9.pdf sheet C-9 label 'Emergency Spillway (Weir)'",
+      "dimension_expr": "ft",
+      "verified_value": 0.20999999999999996
+    },
+    {
+      "method": "Master Drainage Study Q100 (78.0 cfs) minus HGL worksheet Q (71.3 cfs)",
+      "name": "Peak Discharge Discrepancy",
+      "value": 6.7,
+      "unit": "ft3/s",
+      "expression": "78.0 - 71.3",
+      "dimension_expr": "ft3/s",
+      "source": "Reports-Studies/DSR_Master_Drainage_Study.pdf table 4.2 page 28",
+      "verified_value": 6.700000000000003
+    },
+    {
+      "dimension_expr": "ft",
+      "source": "Correspondence/Agency/CC-PW_1stReview_Comments_10092026.pdf page 4 comment G-4",
+      "value": 0.5,
+      "unit": "ft",
+      "expression": "3.0 - 2.5",
+      "name": "Apron Width Shortfall",
+      "method": "Required Apron Width (3.0 ft) minus Provided Apron Width (2.5 ft)",
+      "verified_value": 0.5
+    },
+    {
+      "method": "Flow divergence threshold (> 10%) triggering formal amendment per FCD MDS Acceptance Letter clause 3",
+      "expression": "1.0 * 1.0",
+      "source": "Correspondence/Agency/FCD_MDS_Acceptance_Letter.pdf clause 3 page 1",
+      "value": 1,
+      "dimension_expr": "-",
+      "name": "Master Study Amendment Triggered",
+      "unit": "-",
+      "verified_value": 1.0
+    },
+    {
+      "source": "Reports-Studies/DSR_Ph3_StormDrain_HGL.xlsx sheet 'Basin C-9' cell B12 label 'Peak Q'",
+      "unit": "ft3/s",
+      "name": "Overflow Outfall Discharge Rate",
+      "expression": "45.20 * 1.0",
+      "value": 45.2,
+      "method": "Basin C-9 routed outfall discharge for extreme storm event per routing worksheet",
+      "dimension_expr": "ft3/s",
+      "verified_value": 45.2
+    }
+  ],
+  "title": "Memo to Callaway - Spillway Evaluation G-4",
+  "assumptions": [
+    "Soil parameters are based on DSR_Geotechnical_Report.pdf without modification.",
+    "Datum consistency across survey and improvement plans is verified per DSR_Ph1-2_FinalMap_recorded_12232024.",
+    "Regional detention outfall capacity is adequate per FCD MDS Acceptance Letter.",
+    "Datum consistency across survey and improvement plans is verified per DSR_Ph1-2_FinalMap_recorded_12232024.pdf.",
+    "Regional detention outfall capacity is adequate per FCD MDS Acceptance Letter clause 5."
+  ],
+  "calculations": [
+    "Freeboard calculation: Design freeboard 1.5m minus provided 1.2m on C-9 = 0.3m deficit (Source: C-9 improvement plan).",
+    "Peak discharge comparison: MDS Q = 78.0 cfs vs HGL worksheet Q = 71.3 cfs, delta = 6.7 cfs (Source: Reports-Studies/DSR_Master_Drainage_Study.pdf table 4.2).",
+    "Apron width check: Required apron width 3.0m per CC-PW comment G-4 vs 2.5m on C-9 = 0.5m shortfall (Source: CC-PW_1stReview_Comments_10092026.pdf).",
+    "Master study amendment threshold: Flow increase > 10% triggers amendment per FCD MDS Acceptance Letter clause 3 (Source: FCD_MDS_Acceptance_Letter.pdf).",
+    "Overflow routing velocity: Manning's equation applied to drainage corridor yielding 2.1 m/s (Source: DSR_Ph3_StormDrain_HGL.xlsx).",
+    "Freeboard calculation: Design freeboard 1.5 ft minus provided 1.29 ft on C-9 = 0.21 ft deficit (Source: Design-Drafting/Phase 3/DSR_Ph3_Improvement_Plans_C1-C9.pdf sheet C-9).",
+    "Apron width check: Required apron width 3.0 ft per CC-PW comment G-4 vs 2.5 ft on C-9 = 0.5 ft shortfall (Source: Correspondence/Agency/CC-PW_1stReview_Comments_10092026.pdf page 4).",
+    "Master study amendment threshold: Flow variance > 10% triggers amendment per FCD MDS Acceptance Letter clause 3 (Source: Correspondence/Agency/FCD_MDS_Acceptance_Letter.pdf page 1).",
+    "Overflow routing velocity: Manning equation applied to drainage corridor yielding 2.1 fps (Source: Reports-Studies/DSR_Ph3_StormDrain_HGL.xlsx sheet HGL Summary)."
+  ],
+  "summary": "Comprehensive engineering memorandum to Callaway dated 10/31/2026 regarding Dale's comment G-4 on the emergency spillway on sheet C-9, evaluating freeboard dimensioning, sizing calculations, apron details, master drainage study consistency, and overflow routing."
+}

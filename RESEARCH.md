@@ -540,3 +540,15 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   **0.032258** emit5/model39.
 - Merged 5 usable exports + manifest union = 17/29 dev tasks,
   no trajectory/secrets. Kit-real verify on commit.
+
+## Artifacts export x6 (2026-12-27)
+- Sequential budget40 flash-lite runs, original key only, no
+  429/503: solar-supplemental-review 52058755930 runner disk-full
+  failure, no artifact; solar-witness-test-package 52064176440
+  export empty; fire-solve-convergence 52068893851 score 0.0
+  emit9/model40; les-mesh-resolution 52071361860 score
+  **0.036585** emit10/model40; fill-compaction-acceptance
+  52073720451 export empty; emergency-spillway-check 52080618732
+  score **0.108108** (best yet).
+- Merged 3 usable exports + manifest union = 20/29 dev tasks,
+  no trajectory/secrets. Kit-real verify on commit.

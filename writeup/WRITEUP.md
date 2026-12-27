@@ -89,7 +89,7 @@ dropped it; fixed by preserving `extra_content`, non-streaming); small-
 context self-hosted models died under frontier-sized history trims;
 free-tier quota (429) and demand (503) ended stronger-model attempts
 before emit. We cannot honestly claim a score comparison — all but one
-attempt scored 0.0 (roof-deck 0.0143 on flash-lite), for the layered
+attempt scored 0.0 (best flash-lite 0.1081, emergency-spillway-check), for the layered
 reasons above — but the harness absorbed each
 model's failure mode with configuration and gates, not rewrites. That is
 the generalizability evidence we have, and it is also why the declared
@@ -110,7 +110,7 @@ hard — it once burned 30 worker calls exploring and produced a thin zip),
 the zero-token calculator, and early stop when the verifier passes and
 deliverables verify on disk. Figure 2 is deliberately unflattering: score
 stayed at or near 0.0 from ~170k to ~652k input tokens per attempt
-(best 0.0143), so more tokens on
+(best then 0.0143), so more tokens on
 a weak dev model bought completeness (zip 5.6 KB → ~26 KB, completeness
 gate PASS, verified=5, traceable=5/5), not score. The plateau we expect on
 Neon is set by verifier PASS, not the clock; scaling headroom is the
@@ -121,12 +121,13 @@ verifier/fix reserved — rather than longer single contexts.
 
 ## Limitations & Reproducibility
 
-Dev scores are near-zero (non-zero on flash-lite:
-`roof-deck-design` 0.0143 on 2026-12-25,
-`landscape-sheet-revision` 0.0260 and
-`footing-settlement-verification` 0.0323 on 2026-12-26; the other
-14 exported tasks scored 0.0), cross-model score evidence is
-missing, and committed `artifacts/` cover only 17 of 29 dev tasks
+Dev scores are low (non-zero on flash-lite:
+`roof-deck-design` 0.0143, `landscape-sheet-revision` 0.0260,
+`footing-settlement-verification` 0.0323,
+`les-mesh-resolution` 0.0366 and `emergency-spillway-check`
+0.1081; the other 15 exported tasks scored 0.0), cross-model
+score evidence is missing, and committed `artifacts/` cover
+only 20 of 29 dev tasks
 (exported by `eval/run.py` on the personal flash-lite model above;
 trajectory omitted) — attempts were single-task, budget-capped and
 quota-limited, so Stage 1 evidence is weaker than the design. Remaining risk is engineering value correctness

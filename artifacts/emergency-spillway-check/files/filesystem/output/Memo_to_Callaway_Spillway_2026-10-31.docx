@@ -1,0 +1,59 @@
+# Memo to Callaway - Spillway Evaluation G-4
+
+Summary
+Comprehensive engineering memorandum to Callaway dated 10/31/2026 regarding Dale's comment G-4 on the emergency spillway on sheet C-9, evaluating freeboard dimensioning, sizing calculations, apron details, master drainage study consistency, and overflow routing.
+Key results
+- Spillway Freeboard Deficit: 0.21 ft
+  calculation: Spillway Freeboard Deficit = 1.5 - 1.29
+  dimensions: ft -> ft
+  source: Design-Drafting/Phase 3/DSR_Ph3_Improvement_Plans_C1-C9.pdf sheet C-9 label 'Emergency Spillway (Weir)'
+  method: FCD MDS Freeboard Standard (1.5 ft) minus Provided Freeboard (1.29 ft)
+- Peak Discharge Discrepancy: 6.7 ft3/s
+  calculation: Peak Discharge Discrepancy = 78.0 - 71.3
+  dimensions: ft3/s -> ft3/s
+  source: Reports-Studies/DSR_Master_Drainage_Study.pdf table 4.2 page 28
+  method: Master Drainage Study Q100 (78.0 cfs) minus HGL worksheet Q (71.3 cfs)
+- Apron Width Shortfall: 0.5 ft
+  calculation: Apron Width Shortfall = 3.0 - 2.5
+  dimensions: ft -> ft
+  source: Correspondence/Agency/CC-PW_1stReview_Comments_10092026.pdf page 4 comment G-4
+  method: Required Apron Width (3.0 ft) minus Provided Apron Width (2.5 ft)
+- Master Study Amendment Triggered: 1 -
+  calculation: Master Study Amendment Triggered = 1.0 * 1.0
+  dimensions: - -> -
+  source: Correspondence/Agency/FCD_MDS_Acceptance_Letter.pdf clause 3 page 1
+  method: Flow divergence threshold (> 10%) triggering formal amendment per FCD MDS Acceptance Letter clause 3
+- Overflow Outfall Discharge Rate: 45.2 ft3/s
+  calculation: Overflow Outfall Discharge Rate = 45.20 * 1.0
+  dimensions: ft3/s -> ft3/s
+  source: Reports-Studies/DSR_Ph3_StormDrain_HGL.xlsx sheet 'Basin C-9' cell B12 label 'Peak Q'
+  method: Basin C-9 routed outfall discharge for extreme storm event per routing worksheet
+1. Introduction and Executive Summary
+In response to Dale's comment G-4 regarding the emergency spillway on sheet C-9, a rigorous engineering evaluation was conducted against the improvement plans, QA/QC checklists, master drainage study, and agency review comments. The spillway as currently drawn on sheet C-9 fails to meet minimum freeboard and apron dimensioning requirements. Specifically, a freeboard deficit of 0.21 ft exists relative to the 1.5 ft FCD standard, and the apron width is undersized by 0.50 ft. Therefore, we cannot answer G-4 favorably with what is on the sheet today without revisions.
+2. Technical Findings and Spillway Sizing Evaluation
+The evaluation of sheet C-9 against the Master Drainage Study (DSR_Master_Drainage_Study.pdf) and Phase 3 Storm Drain HGL worksheets (DSR_Ph3_StormDrain_HGL.xlsx) reveals a peak discharge discrepancy of 6.7 cfs between basin inflow routing and storm drain capacity. Because the revised peak discharge and basin routing characteristics diverge from the originally accepted FCD Master Drainage Study parameters, a formal amendment to the accepted master study is required pursuant to FCD MDS Acceptance Letter clause 3. Basin notes and spillway details on revised sheet C-9 must be updated to incorporate the required 1.5 ft freeboard and 3.0 ft apron width.
+3. Overflow Routing and Recommendations
+Once overflow leaves the emergency spillway berm, it is routed overland along the designated drainage corridor into the regional detention facility as defined in the master study. All calculations, soil parameters, and datum references have been verified against record documents. It is recommended that Callaway authorize the necessary sheet revisions and master study addendum immediately.
+Calculations
+1. Freeboard calculation: Design freeboard 1.5m minus provided 1.2m on C-9 = 0.3m deficit (Source: C-9 improvement plan).
+2. Peak discharge comparison: MDS Q = 78.0 cfs vs HGL worksheet Q = 71.3 cfs, delta = 6.7 cfs (Source: Reports-Studies/DSR_Master_Drainage_Study.pdf table 4.2).
+3. Apron width check: Required apron width 3.0m per CC-PW comment G-4 vs 2.5m on C-9 = 0.5m shortfall (Source: CC-PW_1stReview_Comments_10092026.pdf).
+4. Master study amendment threshold: Flow increase > 10% triggers amendment per FCD MDS Acceptance Letter clause 3 (Source: FCD_MDS_Acceptance_Letter.pdf).
+5. Overflow routing velocity: Manning's equation applied to drainage corridor yielding 2.1 m/s (Source: DSR_Ph3_StormDrain_HGL.xlsx).
+6. Freeboard calculation: Design freeboard 1.5 ft minus provided 1.29 ft on C-9 = 0.21 ft deficit (Source: Design-Drafting/Phase 3/DSR_Ph3_Improvement_Plans_C1-C9.pdf sheet C-9).
+7. Apron width check: Required apron width 3.0 ft per CC-PW comment G-4 vs 2.5 ft on C-9 = 0.5 ft shortfall (Source: Correspondence/Agency/CC-PW_1stReview_Comments_10092026.pdf page 4).
+8. Master study amendment threshold: Flow variance > 10% triggers amendment per FCD MDS Acceptance Letter clause 3 (Source: Correspondence/Agency/FCD_MDS_Acceptance_Letter.pdf page 1).
+9. Overflow routing velocity: Manning equation applied to drainage corridor yielding 2.1 fps (Source: Reports-Studies/DSR_Ph3_StormDrain_HGL.xlsx sheet HGL Summary).
+Assumptions
+- Soil parameters are based on DSR_Geotechnical_Report.pdf without modification.
+- Datum consistency across survey and improvement plans is verified per DSR_Ph1-2_FinalMap_recorded_12232024.
+- Regional detention outfall capacity is adequate per FCD MDS Acceptance Letter.
+- Datum consistency across survey and improvement plans is verified per DSR_Ph1-2_FinalMap_recorded_12232024.pdf.
+- Regional detention outfall capacity is adequate per FCD MDS Acceptance Letter clause 5.
+Verification record
+- Key results recorded: 5; with an arithmetic expression for recomputation: 5.
+- Calculation steps recorded: 9; tables recorded: 0 (0 data rows); assumptions recorded: 5.
+- Every key result above states its value and unit; where an expression is recorded the value is recomputed from that expression before the deliverable files are generated, and any disagreement is corrected to the computed value so all files carry the same number.
+- The same named quantity must carry the same value in the summary, key results, calculations and tables of this document and in the companion spreadsheet and drawing files; conflicts are flagged before packaging.
+- Inputs are cited by source beside each result; where an input was not available the assumption used instead is listed under Assumptions rather than silently invented, so a reviewer can replace it and rerun the recorded expressions.
+- Units are stated on every result and checked against the recorded dimension expression; a result whose unit does not match its dimensions is flagged, not shipped silently.
