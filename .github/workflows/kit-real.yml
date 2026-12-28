@@ -19,6 +19,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          # full history: kit build partial-clones the repo; from a
+          # shallow checkout that clone hangs >300s (2026-12-28)
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

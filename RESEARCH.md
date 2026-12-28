@@ -552,3 +552,15 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   score **0.108108** (best yet).
 - Merged 3 usable exports + manifest union = 20/29 dev tasks,
   no trajectory/secrets. Kit-real verify on commit.
+
+## Kit build clone timeout fixed (2026-12-28)
+- Kit-real build failed twice at 24/29: kit's staged partial clone
+  (`--filter=blob:none`) from actions/checkout's default shallow
+  (fetch-depth 1) checkout hangs >300s once large app-state
+  artifacts exist. Diagnosed on-runner: plain/full clone 0.5s,
+  staged clone from shallow checkout >120s, staged clone from
+  full-depth checkout 0.03s. Fix: kit-real checkout fetch-depth 0
+  (also matches how the server clones). Artifacts unchanged
+  (24/29, app-state deliverables preserved, no LFS); added
+  `.gitattributes` `artifacts/** -delta` to keep pack generation
+  cheap. Diagnostic workflow removed after use.
