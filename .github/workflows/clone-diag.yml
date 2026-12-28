@@ -1,0 +1,16 @@
+name: clone-diag
+on: workflow_dispatch
+permissions: contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diagnose
+        run: |
+          git count-objects -vH; git rev-parse --is-shallow-repository; du -sh .git artifacts
+          git config --list | grep -iE "promisor|partial|filter|pack|core\." || true
+          time timeout 120 git clone -q --no-checkout --no-local -- . /tmp/c1 && echo c1-ok || echo c1-fail
+          time timeout 120 git -c pack.threads=1 clone -q --no-checkout --no-local -- . /tmp/c2 && echo c2-ok || echo c2-fail
+          time timeout 60 git clone -q --no-checkout -- . /tmp/c3 && echo c3-ok || echo c3-fail
