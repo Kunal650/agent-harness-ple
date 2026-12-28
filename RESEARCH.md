@@ -564,3 +564,5 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   (24/29, app-state deliverables preserved, no LFS); added
   `.gitattributes` `artifacts/** -delta` to keep pack generation
   cheap. Diagnostic workflow removed after use.
+- Verified: kit-real run 52267896467 PASS end-to-end (validate,
+  artifacts review 24/29, build, kit check mock) on commit 4a66fc7.
