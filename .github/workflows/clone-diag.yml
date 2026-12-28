@@ -1,6 +1,8 @@
 name: clone-diag
-"on": workflow_dispatch
-permissions: contents: read
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   diag:
     runs-on: ubuntu-latest
