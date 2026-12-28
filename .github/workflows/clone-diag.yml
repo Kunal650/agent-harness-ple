@@ -9,6 +9,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Diagnose
         run: |
           R="remote.origin.fetch=+refs/remotes/origin/*:refs/remotes/github/*"
