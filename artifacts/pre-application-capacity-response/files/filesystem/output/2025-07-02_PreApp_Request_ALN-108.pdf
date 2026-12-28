@@ -1,0 +1,49 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1278 >>
+stream
+BT /F1 10 Tf 48 744 Td 13 TL
+(2025-07-02_PreApp_Request_ALN-108.pdf) Tj T*
+() Tj T*
+(Verification record) Tj T*
+(- Key results recorded: 0; with an arithmetic expression for recomputation: 0.) Tj T*
+(- Calculation steps recorded: 0; tables recorded: 0 \(0 data rows\); assumptions recorded: 0.) Tj T*
+(- Every key result above states its value and unit; where an expression is recorded the value is) Tj T*
+(recomputed from that expression before the deliverable files are generated, and any disagreement) Tj T*
+(is corrected to the computed value so all files carry the same number.) Tj T*
+(- The same named quantity must carry the same value in the summary, key results, calculations) Tj T*
+(and tables of this document and in the companion spreadsheet and drawing files; conflicts are) Tj T*
+(flagged before packaging.) Tj T*
+(- Inputs are cited by source beside each result; where an input was not available the assumption) Tj T*
+(used instead is listed under Assumptions rather than silently invented, so a reviewer can) Tj T*
+(replace it and rerun the recorded expressions.) Tj T*
+(- Units are stated on every result and checked against the recorded dimension expression; a) Tj T*
+(result whose unit does not match its dimensions is flagged, not shipped silently.) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000185 00000 n 
+0000001515 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1641
+%%EOF

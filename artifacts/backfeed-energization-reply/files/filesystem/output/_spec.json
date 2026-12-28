@@ -1,0 +1,148 @@
+{
+  "tables": [
+    {
+      "rows": [
+        "[C-1, Skid SK-1 output, CSB-1, 2 sets 3x1/C 350 kcmil Cu, 165, 0.89]",
+        "[C-2, Skid SK-2 output, CSB-1, 2 sets 3x1/C 350 kcmil Cu, 205, 1.11]",
+        "[C-3, Skid SK-3 output, CSB-1, 2 sets 3x1/C 350 kcmil Cu, 240, 1.30]",
+        "[C-4, Skid SK-4 output, CSB-1, 2 sets 3x1/C 350 kcmil Cu, 275, 1.49]",
+        "[AUX-1, CSB-1 breaker AUX-1, Array North edge, 3 x 1/C 10 AWG Cu, 45, 0.25]"
+      ],
+      "sheet": "Collection Feeders",
+      "file": "Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx",
+      "columns": [
+        "Feeder",
+        "From",
+        "To",
+        "Conductors",
+        "Length (m)",
+        "Voltage Drop (%)"
+      ]
+    }
+  ],
+  "sections": [
+    {
+      "body": "This engineering review evaluates the pre-PTO backfeed request submitted on 07/09/2025 by Imogen Strathe of Halbray Community Solar LP for Halbray Field Solar Site 3 (PXA-2024-0002) connected to feeder ALN-159. The requested energization date is 07/29/2025. Unlike other delayed DER sites in Alleniom's backlog that lack utility RTUs or reclosers, Halbray Site 3 has successfully completed all required utility-side telemetry (RTU TCS-02 accepted 07/02/2025 by Marcus Deele) and protection installations (POI recloser DPS-07 accepted 07/07/2025 by N. Achterberg, P.E.). Consequently, the site is cleared on utility infrastructure grounds.",
+      "heading": "1. Executive Summary and Energization Determination"
+    },
+    {
+      "body": "A review of municipal records and commissioning documentation confirms that construction was completed on 07/03/2025 under Kelloway Township Electrical Permit EP-25-0418 (issued 05/12/2025). The final electrical inspection by municipal inspector Graham Telford is officially booked for 07/24/2025. While municipal permit conditions dictate that no energization may occur prior to final inspection approval, the scheduled inspection date of 07/24/2025 precedes the requested backfeed date of 07/29/2025. Therefore, provided the inspection passes on 07/24/2025, there are no regulatory or physical impediments preventing backfeed.",
+      "heading": "2. Municipal Permit and Inspection Status"
+    },
+    {
+      "heading": "3. Electrical Engineering Basis and Conclusion",
+      "body": "Electrical engineering verification of the site equipment schedule, collection feeders, and transformer parameters confirms full compliance with Alleniom design standards (DIS-01, TCS-02, DPS-07). The 2,500 kVA step-up transformer (T-1) and collection switchboard CSB-1 (2,500 A bus, 2,000 A main breaker) adequately support the 2,300 kW ac generation facility. Feeder voltage drop calculations demonstrate a maximum voltage drop of 1.49% on feeder C-4 (275 m length), which is well within the 3.0% allowable limit. Pre-PTO backfeed from feeder ALN-159 is officially confirmed for 07/29/2025, contingent upon successful municipal inspection sign-off and Distribution Operations switching order."
+    }
+  ],
+  "assumptions": [
+    "1. Kelloway Township final electrical inspection under permit EP-25-0418 will successfully pass on the scheduled date of 07/24/2025 prior to the requested backfeed.",
+    "2. Distribution Operations will execute the switching order on 07/29/2025 to energize feeder ALN-159 for Halbray Field Solar Site 3 pre-PTO backfeed.",
+    "3. Intervening utility facilities (RTU TCS-02 and POI recloser DPS-07) remain fully commissioned and operational as of 07/14/2025 inspection records."
+  ],
+  "template_cells": [
+    {
+      "file": "Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx",
+      "cell": "C1",
+      "sheet": "Equipment",
+      "value": "T-1: 2,500 kVA, 13.2 kV grounded wye to 800Y/462 V"
+    },
+    {
+      "sheet": "Equipment",
+      "file": "Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx",
+      "value": "PSW-1: T-1 primary switch: 15 kV, 600 A load-break",
+      "cell": "C2"
+    },
+    {
+      "cell": "C3",
+      "value": "CSB-1: Collection switchboard: 800 V, 3-phase, 2,500 A bus",
+      "sheet": "Equipment",
+      "file": "Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx"
+    }
+  ],
+  "drawing": {
+    "lines": [
+      "0,0,100,0,line,0",
+      "100,0,100,100,line,0",
+      "100,100,0,100,line,0",
+      "0,100,0,0,line,0",
+      "0,0,100,100,line,0",
+      "100,0,0,100,line,0"
+    ],
+    "texts": [
+      "[10,10,Halbray Solar Site 3,0]",
+      "[50,50,Feeder ALN-159 Backfeed,0]",
+      "[80,80,07/29/2025,0]"
+    ]
+  },
+  "calculations": [
+    "1. Total AC Nameplate Capacity: 4 inverter skids * 575 kW ac/skid = 2,300 kW ac (Source: Equipment Schedule Header / Equipment Schedule Sheet).",
+    "2. Step-up Transformer Capacity: 2,500 kVA rating compared to 2,300 kW generation capacity gives a transformer loading ratio of 2,300 kW / 2,500 kVA = 0.92 (Source: Equipment Schedule Sheet T-1).",
+    "3. Transformer Primary Full-Load Current: I_fl = S / (sqrt(3) * V_L) = 2500 kVA / (sqrt(3) * 13.2 kV) = 109.3 A, rounded to 109 A (Source: Equipment Schedule Sheet PSW-1).",
+    "4. Transformer Secondary Full-Load Current: I_sec = S / (sqrt(3) * V_LL) = 2500 kVA / (sqrt(3) * 0.8 kV) = 1804.2 A, rounded to 1804 A (Source: Equipment Schedule Sheet CSB-1).",
+    "5. Collection Feeder Maximum Voltage Drop: Feeder C-4 length 275 m has maximum voltage drop of 1.49%, well within the 3% design limit (Source: Equipment Schedule Sheet Collection Feeders row C-4).",
+    "5. Collection Feeder C-4 Length: Feeder C-4 length is 275 m, with voltage drop 1.49% well within the 3% design limit (Source: Equipment Schedule Sheet Collection Feeders row C-4)."
+  ],
+  "key_results": [
+    {
+      "expression": "4 * 575",
+      "unit": "kW",
+      "name": "AC Nameplate Capacity",
+      "source": "Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx sheet Header row 3 label Drawing E-201",
+      "value": 2300,
+      "dimension_expr": "kW",
+      "method": "Sum of inverter skid nameplate capacities",
+      "verified_value": 2300.0
+    },
+    {
+      "source": "Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx sheet Equipment row T-1 label T-1",
+      "method": "Step-up transformer rated capacity specification",
+      "expression": "2500",
+      "dimension_expr": "kW",
+      "name": "Transformer Rating",
+      "unit": "kW",
+      "value": 2500,
+      "verified_value": 2500.0
+    },
+    {
+      "unit": "A",
+      "name": "Primary Full-Load Current",
+      "source": "Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx sheet Equipment row PSW-1 label PSW-1",
+      "expression": "2500000 / (1.73205 * 13200)",
+      "method": "Transformer full-load primary current formula I = S / (sqrt(3) * V)",
+      "value": 109,
+      "dimension_expr": "A",
+      "verified_value": 109.34669287488201
+    },
+    {
+      "name": "Secondary Full-Load Current",
+      "expression": "2500000 / (1.73205 * 800)",
+      "source": "Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx sheet Equipment row CSB-1 label CSB-1",
+      "dimension_expr": "A",
+      "method": "Transformer full-load secondary current formula I = S / (sqrt(3) * V)",
+      "value": 1804,
+      "unit": "A",
+      "verified_value": 1804.2204324355532
+    },
+    {
+      "name": "Max Feeder Voltage Drop",
+      "expression": "1.49",
+      "unit": "",
+      "value": 1.49,
+      "method": "Collection feeder C-4 voltage drop calculation percentage",
+      "dimension_expr": "",
+      "source": "Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx sheet Collection Feeders row C-4 label C-4",
+      "verified_value": 1.49
+    },
+    {
+      "name": "Feeder C-4 Length",
+      "value": 275,
+      "expression": "275",
+      "dimension_expr": "m",
+      "source": "Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx sheet Collection Feeders row C-4 label C-4",
+      "method": "Collection feeder C-4 cable route length specification",
+      "unit": "m",
+      "verified_value": 275.0
+    }
+  ],
+  "summary": "Engineering review and formal reply for Halbray Field Solar Site 3 (PXA-2024-0002) pre-PTO backfeed request on feeder ALN-159 for 07/29/2025, confirming readiness based on completed utility telemetry, protection studies, and municipal electrical inspection scheduling."
+}

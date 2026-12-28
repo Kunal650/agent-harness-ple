@@ -124,10 +124,11 @@ verifier/fix reserved — rather than longer single contexts.
 Dev scores are low (non-zero on flash-lite:
 `roof-deck-design` 0.0143, `landscape-sheet-revision` 0.0260,
 `footing-settlement-verification` 0.0323,
-`les-mesh-resolution` 0.0366 and `emergency-spillway-check`
-0.1081; the other 15 exported tasks scored 0.0), cross-model
+`les-mesh-resolution` 0.0366, `backfeed-energization-reply`
+0.0656 and `emergency-spillway-check`
+0.1081; the other 18 exported tasks scored 0.0), cross-model
 score evidence is missing, and committed `artifacts/` cover
-only 20 of 29 dev tasks
+only 24 of 29 dev tasks
 (exported by `eval/run.py` on the personal flash-lite model above;
 trajectory omitted) — attempts were single-task, budget-capped and
 quota-limited, so Stage 1 evidence is weaker than the design. Remaining risk is engineering value correctness

@@ -866,3 +866,33 @@ Fallback 27 Dec unchanged.
   pre-application-capacity-response, shoring-design-verification,
   solar-supplemental-review, solar-witness-test-package.
   Next: more exports on fresh quota, Kunal submit target 4 Jan.
+
+## Artifacts export x6 (2026-12-28) — 24/29, backfeed 0.065574
+- Sequential budget40 flash-lite export runs, original first-account
+  key only (secret updated_at unchanged 2026-12-22T14:21:25Z,
+  re-verified before resume dispatch), no HTTP 429/503:
+  backfeed-energization-reply run 52226633767 score **0.065574**
+  (second-best dev score), emit_calls=8, model_calls=37, usable
+  (105 files; app-state export).
+  permission-to-operate-memo run 52233654674 score 0.0,
+  emit_calls=5, model_calls=39, usable (105 files).
+  pre-application-capacity-response run 52239892954 score 0.0,
+  emit_calls=7, model_calls=28, usable (107 files).
+  shoring-design-verification run 52246587562 score 0.0,
+  emit_calls=3, model_calls=34, usable (2 files).
+  solar-supplemental-review run 52249302490 FAILED during the dev
+  task step (runner lost, no artifact/summary; same task disk-failed
+  2026-12-27), not merged.
+  data-center-site-model run 52257448020 score 0.0, emit_calls=6,
+  model_calls=40 — export empty (files=0), not merged.
+- Merged 4 usable sanitized exports + manifest union: artifacts now
+  24/29 dev tasks, trajectory absent, secret scan clean, layout
+  hidden files present. Non-zero dev scores: roof-deck-design
+  0.014286, landscape-sheet-revision 0.025974,
+  footing-settlement-verification 0.032258, les-mesh-resolution
+  0.036585, backfeed-energization-reply 0.065574,
+  emergency-spillway-check 0.108108; rest 0.0.
+  Kit-real verify on commit. Missing 5: data-center-site-model,
+  eor-review-corrections, fill-compaction-acceptance,
+  solar-supplemental-review, solar-witness-test-package.
+  Next: more exports on fresh quota, Kunal submit target 4 Jan.

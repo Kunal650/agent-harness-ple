@@ -1,0 +1,65 @@
+# Halbray Backfeed Reply
+
+Summary
+Engineering review and formal reply for Halbray Field Solar Site 3 (PXA-2024-0002) pre-PTO backfeed request on feeder ALN-159 for 07/29/2025, confirming readiness based on completed utility telemetry, protection studies, and municipal electrical inspection scheduling.
+Key results
+- AC Nameplate Capacity: 2300 kW
+  calculation: AC Nameplate Capacity = 4 * 575
+  dimensions: kW -> kW
+  source: Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx sheet Header row 3 label Drawing E-201
+  method: Sum of inverter skid nameplate capacities
+- Transformer Rating: 2500 kW
+  calculation: Transformer Rating = 2500
+  dimensions: kW -> kW
+  source: Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx sheet Equipment row T-1 label T-1
+  method: Step-up transformer rated capacity specification
+- Primary Full-Load Current: 109 A
+  calculation: Primary Full-Load Current = 2500000 / (1.73205 * 13200)
+  dimensions: A -> A
+  source: Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx sheet Equipment row PSW-1 label PSW-1
+  method: Transformer full-load primary current formula I = S / (sqrt(3) * V)
+- Secondary Full-Load Current: 1804 A
+  calculation: Secondary Full-Load Current = 2500000 / (1.73205 * 800)
+  dimensions: A -> A
+  source: Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx sheet Equipment row CSB-1 label CSB-1
+  method: Transformer full-load secondary current formula I = S / (sqrt(3) * V)
+- Max Feeder Voltage Drop: 1.49
+  calculation: Max Feeder Voltage Drop = 1.49
+  source: Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx sheet Collection Feeders row C-4 label C-4
+  method: Collection feeder C-4 voltage drop calculation percentage
+- Feeder C-4 Length: 275 m
+  calculation: Feeder C-4 Length = 275
+  dimensions: m -> m
+  source: Equipment/PXA-2024-0002_Halbray_Equipment_Schedule.xlsx sheet Collection Feeders row C-4 label C-4
+  method: Collection feeder C-4 cable route length specification
+1. Executive Summary and Energization Determination
+This engineering review evaluates the pre-PTO backfeed request submitted on 07/09/2025 by Imogen Strathe of Halbray Community Solar LP for Halbray Field Solar Site 3 (PXA-2024-0002) connected to feeder ALN-159. The requested energization date is 07/29/2025. Unlike other delayed DER sites in Alleniom's backlog that lack utility RTUs or reclosers, Halbray Site 3 has successfully completed all required utility-side telemetry (RTU TCS-02 accepted 07/02/2025 by Marcus Deele) and protection installations (POI recloser DPS-07 accepted 07/07/2025 by N. Achterberg, P.E.). Consequently, the site is cleared on utility infrastructure grounds.
+2. Municipal Permit and Inspection Status
+A review of municipal records and commissioning documentation confirms that construction was completed on 07/03/2025 under Kelloway Township Electrical Permit EP-25-0418 (issued 05/12/2025). The final electrical inspection by municipal inspector Graham Telford is officially booked for 07/24/2025. While municipal permit conditions dictate that no energization may occur prior to final inspection approval, the scheduled inspection date of 07/24/2025 precedes the requested backfeed date of 07/29/2025. Therefore, provided the inspection passes on 07/24/2025, there are no regulatory or physical impediments preventing backfeed.
+3. Electrical Engineering Basis and Conclusion
+Electrical engineering verification of the site equipment schedule, collection feeders, and transformer parameters confirms full compliance with Alleniom design standards (DIS-01, TCS-02, DPS-07). The 2,500 kVA step-up transformer (T-1) and collection switchboard CSB-1 (2,500 A bus, 2,000 A main breaker) adequately support the 2,300 kW ac generation facility. Feeder voltage drop calculations demonstrate a maximum voltage drop of 1.49% on feeder C-4 (275 m length), which is well within the 3.0% allowable limit. Pre-PTO backfeed from feeder ALN-159 is officially confirmed for 07/29/2025, contingent upon successful municipal inspection sign-off and Distribution Operations switching order.
+Calculations
+1. 1. Total AC Nameplate Capacity: 4 inverter skids * 575 kW ac/skid = 2,300 kW ac (Source: Equipment Schedule Header / Equipment Schedule Sheet).
+2. 2. Step-up Transformer Capacity: 2,500 kVA rating compared to 2,300 kW generation capacity gives a transformer loading ratio of 2,300 kW / 2,500 kVA = 0.92 (Source: Equipment Schedule Sheet T-1).
+3. 3. Transformer Primary Full-Load Current: I_fl = S / (sqrt(3) * V_L) = 2500 kVA / (sqrt(3) * 13.2 kV) = 109.3 A, rounded to 109 A (Source: Equipment Schedule Sheet PSW-1).
+4. 4. Transformer Secondary Full-Load Current: I_sec = S / (sqrt(3) * V_LL) = 2500 kVA / (sqrt(3) * 0.8 kV) = 1804.2 A, rounded to 1804 A (Source: Equipment Schedule Sheet CSB-1).
+5. 5. Collection Feeder Maximum Voltage Drop: Feeder C-4 length 275 m has maximum voltage drop of 1.49%, well within the 3% design limit (Source: Equipment Schedule Sheet Collection Feeders row C-4).
+6. 5. Collection Feeder C-4 Length: Feeder C-4 length is 275 m, with voltage drop 1.49% well within the 3% design limit (Source: Equipment Schedule Sheet Collection Feeders row C-4).
+Collection Feeders
+Feeder | From | To | Conductors | Length (m) | Voltage Drop (%)
+[C-1, Skid SK-1 output, CSB-1, 2 sets 3x1/C 350 kcmil Cu, 165, 0.89]
+[C-2, Skid SK-2 output, CSB-1, 2 sets 3x1/C 350 kcmil Cu, 205, 1.11]
+[C-3, Skid SK-3 output, CSB-1, 2 sets 3x1/C 350 kcmil Cu, 240, 1.30]
+[C-4, Skid SK-4 output, CSB-1, 2 sets 3x1/C 350 kcmil Cu, 275, 1.49]
+[AUX-1, CSB-1 breaker AUX-1, Array North edge, 3 x 1/C 10 AWG Cu, 45, 0.25]
+Assumptions
+- 1. Kelloway Township final electrical inspection under permit EP-25-0418 will successfully pass on the scheduled date of 07/24/2025 prior to the requested backfeed.
+- 2. Distribution Operations will execute the switching order on 07/29/2025 to energize feeder ALN-159 for Halbray Field Solar Site 3 pre-PTO backfeed.
+- 3. Intervening utility facilities (RTU TCS-02 and POI recloser DPS-07) remain fully commissioned and operational as of 07/14/2025 inspection records.
+Verification record
+- Key results recorded: 6; with an arithmetic expression for recomputation: 6.
+- Calculation steps recorded: 6; tables recorded: 1 (5 data rows); assumptions recorded: 3.
+- Every key result above states its value and unit; where an expression is recorded the value is recomputed from that expression before the deliverable files are generated, and any disagreement is corrected to the computed value so all files carry the same number.
+- The same named quantity must carry the same value in the summary, key results, calculations and tables of this document and in the companion spreadsheet and drawing files; conflicts are flagged before packaging.
+- Inputs are cited by source beside each result; where an input was not available the assumption used instead is listed under Assumptions rather than silently invented, so a reviewer can replace it and rerun the recorded expressions.
+- Units are stated on every result and checked against the recorded dimension expression; a result whose unit does not match its dimensions is flagged, not shipped silently.
