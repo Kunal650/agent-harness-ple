@@ -896,3 +896,12 @@ Fallback 27 Dec unchanged.
   eor-review-corrections, fill-compaction-acceptance,
   solar-supplemental-review, solar-witness-test-package.
   Next: more exports on fresh quota, Kunal submit target 4 Jan.
+- Kit-real run 52259770322 on f2023ed: validate PASS, artifacts
+  review PASS (24 ok incl. three ~8.7-8.9MiB app-state exports,
+  5 missing), but kit build FAILED twice (attempts 1-2):
+  "could not copy the repository's git history for the build
+  (git clone took longer than 300 s)". Previous kit-real at
+  20/29 (e77583e) passed; the three large app-state artifact
+  exports are the main change. Needs investigation before
+  submit (clone timeout vs artifact size) — do not assume
+  submit-ready until kit build+check pass again.
