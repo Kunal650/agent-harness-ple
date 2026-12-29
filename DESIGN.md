@@ -945,3 +945,19 @@ Fallback 27 Dec unchanged.
 - Next: retry the same 5 on fresh quota (daily job to 2027-01-03),
   kit-real verify on this commit, Kunal submit target 4 Jan,
   deadline 6 Jan 05:29 IST. Nothing submitted.
+
+## Empty-export diagnosis (2026-12-29)
+- All 5 missing tasks died pre-trial: eval exit 1, no results.json, no
+  agentlog/trajectory/files in sanitized summary, log fail=1, disk 86G
+  free, probe HTTP 200, durations 5.2-7.6 min. Mixed grading types
+  (checks IFC, checks-judge zip, rubric dirs) — not deliverable/judge.
+- Cause: eval-dev checkout was still shallow (fetch-depth default 1);
+  kit build partial-clones the entry repo and that clone hangs >300s
+  (GIT_SEC) from a shallow checkout once artifacts/ is large — same
+  failure fixed in kit-real 2026-12-28, never applied to eval-dev.
+  Artifacts grew 20->24/29 with three ~8.7-8.9MiB app-state exports
+  on 2026-12-28; every 2026-12-29 run then died at the 300s clone.
+- Fix: eval-dev checkout fetch-depth 0 + sanitized infra-phrase lines
+  in the summary (kit/docker/disk/judge phrases only, paths stripped)
+  so pre-trial deaths are diagnosable. Guard test
+  tests/test_workflows.py. One test export to verify.

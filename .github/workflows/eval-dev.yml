@@ -64,6 +64,12 @@ jobs:
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
+        with:
+          # full history: kit build partial-clones the entry repo; from a
+          # shallow checkout that clone hangs >300s once artifacts/ is
+          # large (kit-real 2026-12-28; eval-dev 2026-12-29 all 5 missing
+          # tasks died pre-trial, exit 1, no results.json)
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -262,6 +268,23 @@ jobs:
           for kw in ("error", "traceback", "timeout", "cancel", "pass",
                      "fail", "missing", "deliverable", "verifier"):
               print(f"log_count {kw}={log.count(kw)}")
+          # Infra failure phrases only (kit/docker/disk/judge setup lines,
+          # never task content): makes pre-trial deaths diagnosable.
+          raw = pathlib.Path("/tmp/eval.log").read_text(errors="ignore")
+          phrases = ("could not copy the repository", "docker failed",
+                     "dev tasks:", "no space left", "took longer than",
+                     "did not build", "judge", "http 429", "http 503",
+                     "429", "503", "image", "clone")
+          seen = 0
+          for line in raw.splitlines():
+              low = line.lower()
+              if any(p in low for p in phrases) and seen < 12:
+                  # Strip anything path-like / long tokens, cap length.
+                  clean = re.sub(r"(/[^\s'\"]+)", "<path>", line.strip())
+                  clean = re.sub(r"[A-Za-z0-9_\-]{40,}", "<tok>", clean)
+                  print("infra:", clean[:240])
+                  seen += 1
+          print(f"eval_log_bytes={len(raw)}")
           PY
       - name: Sanitize + verify exported artifacts (export mode only)
         if: ${{ inputs.export_artifacts }}
