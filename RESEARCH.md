@@ -566,3 +566,14 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   cheap. Diagnostic workflow removed after use.
 - Verified: kit-real run 52267896467 PASS end-to-end (validate,
   artifacts review 24/29, build, kit check mock) on commit 4a66fc7.
+
+## Artifacts export x5 (2026-12-29)
+- Sequential budget40 flash-lite runs, original key only (secret
+  timestamp unchanged), health/probe HTTP 200, no 429/503:
+  fill-compaction-acceptance 52451291023, solar-witness-test-package
+  52452204398, data-center-site-model 52453338611,
+  solar-supplemental-review 52454148227, eor-review-corrections
+  52455297710. All five: eval exit 1, no results.json/reward, export
+  empty (no new task entry), in-job kit review stayed 24/29 usable,
+  5 missing. Nothing merged; best dev score still
+  emergency-spillway-check 0.108108. Kit-real verify on commit.

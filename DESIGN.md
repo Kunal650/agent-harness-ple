@@ -919,3 +919,29 @@ Fallback 27 Dec unchanged.
   cheap. Diagnostic workflow removed after use.
 - Verified: kit-real run 52267896467 PASS end-to-end (validate,
   artifacts review 24/29, build, kit check mock) on commit 4a66fc7.
+
+## Artifacts export x5 (2026-12-29) — still 24/29, all 5 missing empty
+- Sequential budget40 flash-lite export runs, original first-account
+  key only (secret updated_at unchanged 2026-12-22T14:21:25Z), health/
+  probe HTTP 200, no HTTP 429/503 in sanitized summaries:
+  fill-compaction-acceptance run 52451291023,
+  solar-witness-test-package run 52452204398,
+  data-center-site-model run 52453338611,
+  solar-supplemental-review run 52454148227,
+  eor-review-corrections run 52455297710.
+- Every run: job success in ~6-8 min but eval exit code 1, no
+  results.json, no reward, export contained no new task entry/files
+  (in-job kit artifacts review stayed "24 of 29 dev tasks usable,
+  5 missing"). Nothing merged; artifacts unchanged at 24/29,
+  trajectory absent, secret scan clean in-job.
+- Non-zero dev scores unchanged: roof-deck-design 0.014286,
+  landscape-sheet-revision 0.025974,
+  footing-settlement-verification 0.032258, les-mesh-resolution
+  0.036585, backfeed-energization-reply 0.065574,
+  emergency-spillway-check 0.108108; other 18 exported tasks 0.0.
+  Missing 5 unchanged: data-center-site-model,
+  eor-review-corrections, fill-compaction-acceptance,
+  solar-supplemental-review, solar-witness-test-package.
+- Next: retry the same 5 on fresh quota (daily job to 2027-01-03),
+  kit-real verify on this commit, Kunal submit target 4 Jan,
+  deadline 6 Jan 05:29 IST. Nothing submitted.
