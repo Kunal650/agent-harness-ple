@@ -961,3 +961,16 @@ Fallback 27 Dec unchanged.
   in the summary (kit/docker/disk/judge phrases only, paths stripped)
   so pre-trial deaths are diagnosable. Guard test
   tests/test_workflows.py. One test export to verify.
+
+## Clone-fix test export (2026-12-29, run 52459529544)
+- fill-compaction-acceptance test export after eval-dev fetch-depth 0:
+  job success 55m19s, trial actually ran (207s, emit_calls=6,
+  model_calls=35, deliverables present) — pre-trial clone hang fixed.
+- But grader failed all 3 gradings: APIConnectionError / temporary
+  DNS name-resolution failure reaching the judge endpoint; score 0.0
+  with no measurement, eval exit 1. Exported manifest unchanged
+  (24 tasks, no fill-compaction entry/files), so nothing merged;
+  artifacts stay 24/29, trajectory absent, secret scan clean in-job.
+- Next: retry the 5 missing tasks on fresh quota (daily job to
+  2027-01-03); judge DNS failure is transient infra, not harness.
+  Kit-real verify on this commit. Nothing submitted.

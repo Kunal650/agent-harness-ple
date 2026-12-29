@@ -577,3 +577,11 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   empty (no new task entry), in-job kit review stayed 24/29 usable,
   5 missing. Nothing merged; best dev score still
   emergency-spillway-check 0.108108. Kit-real verify on commit.
+
+## Clone-fix test export (2026-12-29)
+- fill-compaction-acceptance run 52459529544 (eval-dev fetch-depth 0):
+  trial ran 207s, emit_calls=6, deliverables present — clone hang
+  fixed. Grader failed 3/3 gradings on temporary DNS name-resolution
+  to the judge endpoint; score 0.0 unmeasured, eval exit 1, exported
+  manifest unchanged at 24 tasks, nothing merged (still 24/29).
+  Retry missing 5 on fresh quota; kit-real verify on commit.

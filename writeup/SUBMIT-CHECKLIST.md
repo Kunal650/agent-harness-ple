@@ -31,7 +31,9 @@ himself. Target 4 Jan 2027, hard deadline 6 Jan 2027 05:29 IST.
       graded, holds prompts), secret scan clean, in-job kit review
       "24 of 29 dev tasks usable, 5 missing" after
       2026-12-28 exports (2026-12-29 retry of the 5 missing tasks
-      exported empty again, eval exit 1, nothing merged) (warning, not refused; kit-real verifies).
+      exported empty again, eval exit 1, nothing merged; clone-fix
+      test run 52459529544 trial ran but grader DNS-failed, still
+      24/29) (warning, not refused; kit-real verifies).
       Committed: manifest.json + final_message.md + submission.zip
       24,917B. Kit layout files (.gitignore/.gitattributes) were
       dropped by upload-artifact hidden-file default in this run;
