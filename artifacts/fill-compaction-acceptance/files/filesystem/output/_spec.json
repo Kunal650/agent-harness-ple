@@ -1,0 +1,225 @@
+{
+  "summary": "This materials acceptance record evaluates Vantree Field Density Report SF-26-0708 and contractor placement logs for Block A slab-on-grade structural fill against Specification Section 31 20 00 Earth Moving, providing formal closure for Verification Register Item 054 before 07/20/2026.",
+  "tables": [
+    {
+      "file": "Fill_Placement_Records_BlockA_SlabOnGrade.xlsx",
+      "rows": [
+        [
+          1,
+          "06/22/2026",
+          745.6,
+          8,
+          7.2,
+          11400,
+          23,
+          "Clear, 68-84 F, calm",
+          6,
+          4,
+          "J.T.M.",
+          "FDR-BA-01 (3 tests)",
+          "Placement commenced on proof-rolled subgrade at El. 745.0."
+        ],
+        [
+          2,
+          "06/23/2026",
+          746.2,
+          8,
+          7.2,
+          11400,
+          22,
+          "Partly cloudy, 66-81 F, breezy",
+          6,
+          4,
+          "J.T.M.",
+          "FDR-BA-02 (3 tests)",
+          "Routine placement. Water truck used on east half."
+        ],
+        [
+          3,
+          "06/25/2026",
+          746.8,
+          8,
+          7.2,
+          11400,
+          23,
+          "Clear, 70-88 F, calm",
+          6,
+          4,
+          "R.K.S.",
+          "FDR-BA-03 (3 tests)",
+          "Surface scarified 2 in prior to next-lift bond."
+        ],
+        [
+          4,
+          "06/26/2026",
+          747.4,
+          8,
+          7.2,
+          11400,
+          23,
+          "Clear, 72-90 F, calm",
+          6,
+          4,
+          "R.K.S.",
+          "FDR-BA-04 (3 tests)",
+          "Routine placement. Stockpile face reworked by dozer."
+        ],
+        [
+          5,
+          "06/30/2026",
+          748,
+          8,
+          7.2,
+          11400,
+          22,
+          "Hot, 74-93 F, calm",
+          7,
+          4,
+          "M.S.B.",
+          "FDR-BA-05 (3 tests)",
+          "One rework pass near grid E-4 for moisture correction."
+        ],
+        [
+          6,
+          "07/08/2026",
+          748.6,
+          8,
+          7.2,
+          11400,
+          23,
+          "Clear, 71-84 F, calm",
+          6,
+          4,
+          "M.S.B.",
+          "FD-14 to FD-17 (4 tests, Report SF-26-0708)",
+          "Final lift completed to fill grade El. 748.6."
+        ]
+      ],
+      "sheet": "Daily Placement Log",
+      "columns": [
+        "Lift",
+        "Date",
+        "Working El. (ft)",
+        "Loose thk (in)",
+        "Compacted thk (in)",
+        "Area covered (sf)",
+        "Loads",
+        "Weather",
+        "Passes - smooth drum",
+        "Passes - pneumatic / plate",
+        "Operator initials",
+        "Density tests taken",
+        "Remarks"
+      ]
+    }
+  ],
+  "key_results": [
+    {
+      "dimension_expr": "%",
+      "expression": "122.9 / 118.6 * 100",
+      "value": 103.6,
+      "unit": "%",
+      "method": "ASTM D6938 nuclear gauge direct transmission / Specification Section 31 20 00 Article 3.4.B",
+      "source": "Field_Density_Report_SF-26-0708.pdf page 2 table test FD-16",
+      "name": "Lift 6 Minimum Percent Compaction",
+      "verified_value": 103.62563237774032
+    },
+    {
+      "source": "Field_Density_Report_SF-26-0708.pdf page 2 table test FD-17",
+      "value": 106.3,
+      "method": "ASTM D6938 nuclear gauge direct transmission / Specification Section 31 20 00 Article 3.4.B",
+      "expression": "126.1 / 118.6 * 100",
+      "name": "Lift 6 Maximum Percent Compaction",
+      "dimension_expr": "%",
+      "unit": "%",
+      "verified_value": 106.32377740303542
+    },
+    {
+      "source": "Field_Density_Report_SF-26-0708.pdf page 2 table tests FD-14 to FD-17",
+      "method": "Arithmetic mean of dry density tests FD-14 through FD-17",
+      "expression": "(124.8 + 123.5 + 122.9 + 126.1) / 4",
+      "value": 124.33,
+      "dimension_expr": "lb/ft3",
+      "name": "Lift 6 Average Dry Density",
+      "unit": "lb/ft3",
+      "verified_value": 124.32500000000002
+    },
+    {
+      "source": "Spec_312000_Earth_Moving_Rev3.pdf page 4 clause 3.4.B",
+      "dimension_expr": "%",
+      "name": "Specified Minimum Compaction",
+      "method": "Specification Section 31 20 00 Article 3.4.B minimum compaction requirement",
+      "value": 95,
+      "expression": "95.0",
+      "unit": "%",
+      "verified_value": 95.0
+    },
+    {
+      "source": "Field_Density_Report_SF-26-0708.pdf page 1 section 3 Proctor reference",
+      "method": "ASTM D698 Method A maximum dry density reference Proctor",
+      "unit": "lb/ft3",
+      "name": "Reference Maximum Dry Density",
+      "expression": "118.6",
+      "value": 118.6,
+      "dimension_expr": "lb/ft3",
+      "verified_value": 118.6
+    },
+    {
+      "value": 3.6,
+      "method": "Sum of 6 compacted lifts at 7.2 in nominal thickness per Fill Placement Log",
+      "expression": "6 * 7.2 / 12",
+      "dimension_expr": "ft",
+      "unit": "ft",
+      "name": "Total Compacted Fill Thickness",
+      "source": "Fill_Placement_Records_BlockA_SlabOnGrade.xlsx sheet 'Cover' row 19",
+      "verified_value": 3.6
+    }
+  ],
+  "template_cells": [
+    {
+      "file": "Fill_Placement_Records_BlockA_SlabOnGrade.xlsx",
+      "cell": "B8",
+      "sheet": "Cover",
+      "value": "Birchwood Village Expansion Program - Package A"
+    },
+    {
+      "value": "Thornbury State University",
+      "sheet": "Cover",
+      "cell": "B10",
+      "file": "Fill_Placement_Records_BlockA_SlabOnGrade.xlsx"
+    },
+    {
+      "sheet": "Cover",
+      "value": "Rowan Bay Constructors, Inc.",
+      "file": "Fill_Placement_Records_BlockA_SlabOnGrade.xlsx",
+      "cell": "B11"
+    }
+  ],
+  "sections": [
+    {
+      "body": "This materials acceptance record evaluates the placement and compaction testing of structural fill for the Block A slab-on-grade pad at Birchwood Village Expansion, Package A. Verification Register Item 054 requires formal closure prior to 07/20/2026. This review covers Vantree Field Density Report SF-26-0708 issued on 07/09/2026 for Lift 6, as well as preceding placement logs and test reports (Lifts 1 through 5), against Specification Section 31 20 00 Earth Moving.",
+      "heading": "1. Purpose and Verification Register Item 054 Scope"
+    },
+    {
+      "heading": "2. Testing Methodology and Specification Compliance",
+      "body": "Per Specification Section 31 20 00 Article 3.4.B, structural fill beneath building slabs-on-grade must be placed in lifts not exceeding 8 inches loose thickness and compacted to not less than 95 percent of the maximum dry density determined by ASTM D698 standard Proctor. Vantree Materials Testing performed in-place density testing on 07/08/2026 for Lift 6 using ASTM D6938 nuclear gauge direct transmission at a 6-inch depth. Four tests (FD-14 through FD-17) were conducted across the 11,400 sf pad, exceeding the specification frequency requirement of one test per 5,000 sf and minimum three tests per lift."
+    },
+    {
+      "body": "All four density tests for Lift 6 achieved compaction ranging from 103.6% to 106.3%, fully satisfying the 95% minimum requirement. Combined with acceptable test results for Lifts 1 through 5 under reports FDR-BA-01 through FDR-BA-05, Verification Register Item 054 is formally CLOSED and ACCEPTED. Prior to placing the capillary break and slab-on-grade concrete, the Contractor must protect the finished subgrade per Section 31 20 00 Article 3.8 and maintain surface drainage.",
+      "heading": "3. Acceptance Determination and Prerequisites for Subsequent Construction"
+    }
+  ],
+  "assumptions": [
+    "Borrow material homogeneity: The borrow source from the stockpile north of Block C is assumed uniform and consistent with reference Proctor curve VMT-25-0918-P04 throughout all 6 lifts.",
+    "Nuclear gauge calibration stability: The Troxler Model 3440 gauge standardization counts performed on site prior to testing on 07/08/2026 are assumed stable and accurate for all four test locations.",
+    "Subgrade stability maintenance: The proof-rolled subgrade established at El. 745.0 under memo TPM-26-063 remained stable and undisturbed throughout the placement of Lifts 1 through 6."
+  ],
+  "calculations": [
+    "Lift 6 Mean Dry Density calculation: (124.8 + 123.5 + 122.9 + 126.1) / 4 = 124.33 lb/ft3 from Field Density Report SF-26-0708.",
+    "Lift 6 Test FD-14 Percent Compaction calculation: (124.8 / 118.6) * 100 = 105.18% (reported 105.2%) from Report SF-26-0708.",
+    "Lift 6 Test FD-16 Percent Compaction calculation: (122.9 / 118.6) * 100 = 103.63% (reported 103.6%) from Report SF-26-0708.",
+    "Total Compacted Fill Thickness calculation: 6 lifts * 7.2 in/lift = 43.2 in = 3.6 ft from Fill Placement Records Cover sheet.",
+    "Total Haul Units Compacted Volume calculation: 136 haul units * 14 CY/unit = 1,904 CY loose volume; approx. 1,520 CY compacted in place over 11,400 sf pad area."
+  ],
+  "title": "Verification Register Item 054 Closure - Block A Slab-on-Grade Fill Compaction Testing (Vantree Report SF-26-0708)"
+}

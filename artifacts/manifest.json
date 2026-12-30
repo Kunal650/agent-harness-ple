@@ -1,22 +1,23 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-28T07:36:25Z",
+  "created": "2026-12-30T07:15:52Z",
   "harness": {
     "name": "dost-engineering-harness",
     "model_api": "openai-compatible/gemini-3.5-flash-lite",
-    "tree": "be7e2cbc2205c71ecebc2350d27755bf4f94e2534fcc240156b9ba453f636f5b",
+    "tree": "4ce8d79276a8ce188c46ce71c048b720492d915624e0ba8afb640277c24d9dde",
     "files": {
+      ".gitattributes": "100644 03a247e1e4717668b35bd35ffb5f5e399321d36d",
       ".github/workflows/dev-smoke.yml": "100644 8063c808b54273f849c383ed8ac59fd66df5fb56",
-      ".github/workflows/eval-dev.yml": "100644 2085fd47cc973fdc3d3a4dfe4a7d795ac423515b",
+      ".github/workflows/eval-dev.yml": "100644 c8f794c425043379015322e3699b55630fbd3512",
       ".github/workflows/kit-check.yml": "100644 538a97d7d5e2e22bd0c0fd358e5a7e78049f53d8",
-      ".github/workflows/kit-real.yml": "100644 7d8d797d509f416e724beb048f049a6b27e8cc11",
+      ".github/workflows/kit-real.yml": "100644 e6573061b27fda5925d955ed658cf507bf7593cc",
       ".gitignore": "100644 0b00dbc97021b8fc9d1e4896cd147612bf241178",
-      "DESIGN.md": "100644 701c8755db91966fa9504c7cb5f7adb4dbf75bd6",
+      "DESIGN.md": "100644 943c4d43a0381b046f71996a68e7db20d73a8285",
       "KUNAL-STEPS.md": "100644 db8dbf64f0878862d924ae59e418903250416d52",
       "LICENSE": "100644 d645695673349e3947e8e5ae42332d0ac3164cd7",
       "README.md": "100644 fc6363be1b611d2e876c6326d98d2fa7ba3eca37",
-      "RESEARCH.md": "100644 372153515cfbe415308f1fd1501b7e95d9215344",
+      "RESEARCH.md": "100644 9479e03caa09a5b5161e29527b6f9093b61cc9f0",
       "ci/Dockerfile.serve": "100644 dbe9a54d34305a4fe8bd05670bb5d590b9f1aa2a",
       "ci/mock_evaluator.py": "100644 d0406c5248dcd265cf1b8c70382924ba4601369d",
       "ci/mock_model.py": "100644 81bf3c09705ab3220451c6938823f78b332c8c16",
@@ -27,15 +28,16 @@
       "serve.py": "100644 4c55e13b9f0875cb1d63a21810ffa85647287429",
       "submission.yaml": "100644 d3aea0688993a3cf8316aa8c8422f7b08f6a02df",
       "tests/test_harness.py": "100644 8a92a350e1e99f1b08ab7fe14a389fac8478c462",
-      "writeup/SUBMIT-CHECKLIST.md": "100644 d8f17389fb5a9bfd8408f798961fc5c113c7be38",
-      "writeup/WRITEUP.md": "100644 76306250d518027dce5e334304ad9cc4f8ea357f",
+      "tests/test_workflows.py": "100644 5e12bf04a3680d2b140764aba3ffff3b96f430e0",
+      "writeup/SUBMIT-CHECKLIST.md": "100644 292573ce1abbe3f47f908ed329a4b8b19066db28",
+      "writeup/WRITEUP.md": "100644 48e22d62bb11a5aa2688a601b757f55749e59f8e",
       "writeup/cover.png": "100644 83d5cf6738b8be83ceb5f8fa97e79ee506c0ed2a",
       "writeup/figures/fig1-architecture.png": "100644 1edd2e23d32293e7cf7c4f781047f430418d8e4f",
       "writeup/figures/fig2-score-vs-cost.png": "100644 e200c6c3f6bd093ea97a734e4d8b777312034615",
       "writeup/figures/fig3-failure-breakdown.png": "100644 1793ad0223a6b000efc1b19c8bdf9554d7823be5",
       "writeup/make_figures.py": "100644 c1cabca0d6324d4b4e8df00031abe1cd753af873"
     },
-    "commit": "6c7cd56f758ef3fdd82cb30ffd75ca0d2b639b55",
+    "commit": "35701133d40532aea7f335fab8810963a31a080e",
     "dirty": false
   },
   "tasks": {
@@ -696,6 +698,37 @@
         "filesystem/output/_spec.json": "9e26dfeeb6e641a33dae4961196235bdb965b21b"
       },
       "final_message": "df207c0a948484281aa068a570cf402b0612644b",
+      "deleted": [],
+      "skipped": []
+    },
+    "fill-compaction-acceptance": {
+      "run": "eval-out",
+      "trial": "fill-compaction-acceptance__gpVUv2m",
+      "ended": "ok",
+      "reward": 0.055556,
+      "tree": "4ce8d79276a8ce188c46ce71c048b720492d915624e0ba8afb640277c24d9dde",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "filesystem/output/Fill_Placement_Records_BlockA_SlabOnGrade.xlsx": "6dced297cc0460c48f5805a2674093850cc84165",
+        "filesystem/output/Thelbridge_Materials_Acceptance_Fill_Compaction_2026-0708.docx": "2a110b151c13ff4f8fa37c8bf657971ba51e0431",
+        "filesystem/output/Thelbridge_Materials_Acceptance_Record_TEMPLATE.docx": "2a110b151c13ff4f8fa37c8bf657971ba51e0431",
+        "filesystem/output/_spec.json": "4f10437281d43fd9f8445ecc16c4521fb1c4d1ae"
+      },
+      "final_message": "088b4ab23312eeb0648357768eba9c15f6c222da",
+      "deleted": [],
+      "skipped": []
+    },
+    "eor-review-corrections": {
+      "run": "eval-out",
+      "trial": "eor-review-corrections__SPfhpFs",
+      "ended": "ok",
+      "reward": 0.0,
+      "tree": "4ce8d79276a8ce188c46ce71c048b720492d915624e0ba8afb640277c24d9dde",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "filesystem/dc_structural__eor_revision__blind/output/submission.zip": "71a4700a48045a5c9f6e178ff51392a3eaede29d"
+      },
+      "final_message": "668ce5727ef9bf2de1db029a67f078da537f827d",
       "deleted": [],
       "skipped": []
     }

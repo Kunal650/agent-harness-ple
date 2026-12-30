@@ -974,3 +974,30 @@ Fallback 27 Dec unchanged.
 - Next: retry the 5 missing tasks on fresh quota (daily job to
   2027-01-03); judge DNS failure is transient infra, not harness.
   Kit-real verify on this commit. Nothing submitted.
+
+## Artifacts export x5 (2026-12-30) — 26/29, fill-compaction 0.055556
+- Sequential budget40 flash-lite export runs, original first-account
+  key only (secret updated_at unchanged 2026-12-22T14:21:25Z), no
+  HTTP 429/503 in sanitized summaries:
+  fill-compaction-acceptance run 52681512145 score **0.055556**,
+  emit_calls=6, model_calls=37, usable (4 files).
+  solar-witness-test-package run 52684353676 success 46m32s but
+  export empty (in-job 24/29), not merged.
+  data-center-site-model run 52692840592 score 0.0, files=0 empty,
+  not merged.
+  solar-supplemental-review run 52693807958 job FAILED, no artifact
+  to download, not merged.
+  eor-review-corrections run 52700335231 score 0.0, usable
+  (submission.zip).
+- Merged 2 usable sanitized exports + manifest union: artifacts now
+  26/29 dev tasks, trajectory absent, secret scan clean. Non-zero
+  dev scores: roof-deck-design 0.014286, landscape-sheet-revision
+  0.025974, footing-settlement-verification 0.032258,
+  les-mesh-resolution 0.036585, fill-compaction-acceptance
+  0.055556, backfeed-energization-reply 0.065574,
+  emergency-spillway-check 0.108108; other 19 exported tasks 0.0.
+  Missing 3: data-center-site-model, solar-supplemental-review,
+  solar-witness-test-package. Writeup/checklist updated to 26/29.
+  Kit-real verify on this commit. Next: retry the 3 missing on
+  fresh quota (daily job to 2027-01-03), Kunal submit target 4 Jan,
+  deadline 6 Jan 05:29 IST. Nothing submitted.
