@@ -585,3 +585,17 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   to the judge endpoint; score 0.0 unmeasured, eval exit 1, exported
   manifest unchanged at 24 tasks, nothing merged (still 24/29).
   Retry missing 5 on fresh quota; kit-real verify on commit.
+
+## Artifacts export x3 (2026-12-31) — still 26/29
+- Sequential budget40 flash-lite runs for the 3 missing tasks,
+  original key only (secret timestamp unchanged), no 429/503:
+  data-center-site-model 52903708847 score 0.0 emit7/model40,
+  export empty files=0; solar-supplemental-review 52904450100
+  job FAILED, runner disk-full ("No space left on device"),
+  no artifact; solar-witness-test-package 52910742328 success
+  ~47m but export empty (manifest 26 tasks, no entry).
+- Nothing merged; artifacts stay 26/29, best score still
+  emergency-spillway-check 0.108108 (7 non-zero). Missing:
+  data-center-site-model, solar-supplemental-review,
+  solar-witness-test-package. Kit-real verify on commit.
+  Retry on fresh quota to 2027-01-03; Kunal submit target 4 Jan.

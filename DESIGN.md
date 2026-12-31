@@ -1001,3 +1001,30 @@ Fallback 27 Dec unchanged.
   Kit-real verify on this commit. Next: retry the 3 missing on
   fresh quota (daily job to 2027-01-03), Kunal submit target 4 Jan,
   deadline 6 Jan 05:29 IST. Nothing submitted.
+
+## Artifacts export x3 (2026-12-31) — still 26/29, no usable merge
+- Sequential budget40 flash-lite export runs for the 3 missing tasks,
+  original first-account key only (secret updated_at unchanged
+  2026-12-22T14:21:25Z), no HTTP 429/503 in sanitized summaries:
+  data-center-site-model run 52903708847 score 0.0, emit_calls=7,
+  model_calls=40 budget exhausted, export empty (files=0,
+  final_message only; in-job kit review 26 of 29 usable, 1 empty,
+  2 missing), not merged.
+  solar-supplemental-review run 52904450100 job FAILED after ~49m:
+  runner "No space left on device", no artifact to download,
+  not merged (same task disk-failed 2026-12-27 and 2026-12-30).
+  solar-witness-test-package run 52910742328 job success ~47m but
+  export empty (manifest still 26 tasks, no task entry/files),
+  not merged.
+- Nothing merged; artifacts unchanged at 26/29, trajectory absent,
+  secret scan clean. Non-zero dev scores unchanged: roof-deck-design
+  0.014286, landscape-sheet-revision 0.025974,
+  footing-settlement-verification 0.032258, les-mesh-resolution
+  0.036585, fill-compaction-acceptance 0.055556,
+  backfeed-energization-reply 0.065574, emergency-spillway-check
+  0.108108; other 19 exported tasks 0.0. Missing 3 unchanged:
+  data-center-site-model, solar-supplemental-review,
+  solar-witness-test-package. Writeup/checklist already state 26/29.
+  Kit-real verify on this commit. Next: retry the 3 missing on fresh
+  quota (daily job to 2027-01-03), Kunal submit target 4 Jan,
+  deadline 6 Jan 05:29 IST. Nothing submitted.
