@@ -179,6 +179,14 @@ jobs:
           PY
           git add -A
           git -c user.name=ci -c user.email=ci@example.com commit -qm "local model copy (CI only)" || true
+      - name: Free runner disk (solar-supplemental-review disk-full x3)
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL \
+            /usr/share/swift /usr/local/.ghcup 2>/dev/null || true
+          sudo docker image prune -af 2>/dev/null || true
+          df -h / | tail -1
       - name: Run dev task(s) — logs kept in-job only
         working-directory: /tmp/ple-kit
         env:
