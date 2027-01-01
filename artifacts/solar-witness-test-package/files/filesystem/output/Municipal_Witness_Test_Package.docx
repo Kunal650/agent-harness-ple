@@ -1,0 +1,60 @@
+# Municipal Witness Test Scope and Scheduling Package
+
+Summary
+Municipal witness-test scope and scheduling package established as of 07/14/2025 for six municipal arrays. Evaluates inverter carriage on CEL-2025-Q2, determines witness test requirements, and governs SOC release eligibility and case tracking closure.
+Key results
+- Cravenwood High Nameplate Capacity: 860 kW
+  calculation: Cravenwood High Nameplate Capacity = 860
+  dimensions: kW -> kW
+  source: Checklist_Cravenwood_High.pdf page 1 nameplate capacity label
+  method: Nameplate rating inspection
+- Tresbay Community Center Capacity: 560 kW
+  calculation: Tresbay Community Center Capacity = 560
+  dimensions: kW -> kW
+  source: Checklist_Tresbay_Community_Center.pdf page 1 nameplate capacity label
+  method: Nameplate rating inspection
+- Darnwick Elementary Capacity: 640 kW
+  calculation: Darnwick Elementary Capacity = 640
+  dimensions: kW -> kW
+  source: Checklist_Darnwick_Elementary.pdf page 1 nameplate capacity label
+  method: Nameplate rating inspection
+- Holcott Library Capacity: 510 kW
+  calculation: Holcott Library Capacity = 510
+  dimensions: kW -> kW
+  source: Checklist_Holcott_Library.pdf page 1 nameplate capacity label
+  method: Nameplate rating inspection
+- Marden Falls WRF Capacity: 980 kW
+  calculation: Marden Falls WRF Capacity = 980
+  dimensions: kW -> kW
+  source: Checklist_Marden_Falls_WRF.pdf page 1 nameplate capacity label
+  method: Nameplate rating inspection
+- Lockmere Middle Capacity: 720 kW
+  calculation: Lockmere Middle Capacity = 720
+  dimensions: kW -> kW
+  source: Checklist_Lockmere_Middle.pdf page 1 nameplate capacity label
+  method: Nameplate rating inspection
+1. Executive Summary and Scope
+This package establishes the witness-test scope, scheduling requirements, and System Operations Center (SOC) release status for municipal distributed energy resource (DER) arrays as of 07/14/2025, preceding the upcoming August 15 League response deadline. Six municipal arrays are evaluated based on commissioning checklists, certified equipment lists, and DER program records.
+2. Equipment Carriage and Witness Test Determination
+Each municipal array installed equipment was verified against the current Certified Equipment List (CEL-2025-Q2). Arrays featuring inverters listed on CEL-2025-Q2 are designated as waiver-eligible for on-site witness testing pursuant to ENG-PRC-014. Arrays with unlisted equipment are routed to Standards Engineering for mandatory witness testing, and corresponding scheduling items are logged in the case tracking system.
+3. SOC Release and Case Tracking Administration
+The System Operations Center (SOC) may release waiver-eligible arrays and tested arrays upon confirmation of live telemetry, protective relay settings verification, and closure of case tracking items. Standards Engineering retains sole authority over formal waiver dispositions, while Program Office case tracking coordinates scheduling and milestone closure.
+Calculations
+1. Cravenwood High Capacity = 860 kW (Source: Checklist_Cravenwood_High.pdf page 1 nameplate capacity label)
+2. Tresbay Community Center Capacity = 560 kW (Source: Checklist_Tresbay_Community_Center.pdf page 1 nameplate capacity label)
+3. Darnwick Elementary Capacity = 640 kW (Source: Checklist_Darnwick_Elementary.pdf page 1 nameplate capacity label)
+4. Holcott Library Capacity = 510 kW (Source: Checklist_Holcott_Library.pdf page 1 nameplate capacity label)
+5. Marden Falls WRF Capacity = 980 kW (Source: Checklist_Marden_Falls_WRF.pdf page 1 nameplate capacity label)
+6. Lockmere Middle Capacity = 720 kW (Source: Checklist_Lockmere_Middle.pdf page 1 nameplate capacity label)
+Assumptions
+- All municipal arrays in the 07/14/2025 batch have completed electrical inspection and punch lists per commissioning records.
+- Inverters carried on CEL-2025-Q2 are waiver-eligible per ENG-PRC-014 witness test waiver procedures.
+- Inverters not carried on CEL-2025-Q2 require an on-site witness test administered by Standards Engineering.
+- System Operations Center (SOC) may release arrays once telemetries and witness test / waiver determinations are logged.
+Verification record
+- Key results recorded: 6; with an arithmetic expression for recomputation: 6.
+- Calculation steps recorded: 6; tables recorded: 0 (0 data rows); assumptions recorded: 4.
+- Every key result above states its value and unit; where an expression is recorded the value is recomputed from that expression before the deliverable files are generated, and any disagreement is corrected to the computed value so all files carry the same number.
+- The same named quantity must carry the same value in the summary, key results, calculations and tables of this document and in the companion spreadsheet and drawing files; conflicts are flagged before packaging.
+- Inputs are cited by source beside each result; where an input was not available the assumption used instead is listed under Assumptions rather than silently invented, so a reviewer can replace it and rerun the recorded expressions.
+- Units are stated on every result and checked against the recorded dimension expression; a result whose unit does not match its dimensions is flagged, not shipped silently.

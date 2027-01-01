@@ -599,3 +599,14 @@ Personal free Gemini API (flash-lite) stable endpoint, health/chat probe 200, no
   data-center-site-model, solar-supplemental-review,
   solar-witness-test-package. Kit-real verify on commit.
   Retry on fresh quota to 2027-01-03; Kunal submit target 4 Jan.
+
+## Artifacts export x3 (2027-01-01) — 28/29
+- Disk-free fix (86G->116G) ended solar-supplemental-review
+  disk-full streak: run 53090307070 score 0.12987 (new best),
+  merged 27/29. data-center-site-model 53096888180 empty
+  files=0 score 0.0, not merged. solar-witness-test-package
+  53097780505 score 0.014925, merged 28/29 (9 non-zero).
+  Original key only, no 429/503, trajectory absent, secret
+  scan clean. Missing: data-center-site-model only.
+  Kit-real verify on commit; retry to 2027-01-03; Kunal
+  submit target 4 Jan, deadline 6 Jan 05:29 IST.

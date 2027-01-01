@@ -1,0 +1,94 @@
+{
+  "key_results": [
+    {
+      "method": "Nameplate rating inspection",
+      "source": "Checklist_Cravenwood_High.pdf page 1 nameplate capacity label",
+      "expression": "860",
+      "unit": "kW",
+      "value": 860,
+      "dimension_expr": "kW",
+      "name": "Cravenwood High Nameplate Capacity",
+      "verified_value": 860.0
+    },
+    {
+      "dimension_expr": "kW",
+      "expression": "560",
+      "source": "Checklist_Tresbay_Community_Center.pdf page 1 nameplate capacity label",
+      "method": "Nameplate rating inspection",
+      "unit": "kW",
+      "name": "Tresbay Community Center Capacity",
+      "value": 560,
+      "verified_value": 560.0
+    },
+    {
+      "method": "Nameplate rating inspection",
+      "dimension_expr": "kW",
+      "name": "Darnwick Elementary Capacity",
+      "value": 640,
+      "source": "Checklist_Darnwick_Elementary.pdf page 1 nameplate capacity label",
+      "expression": "640",
+      "unit": "kW",
+      "verified_value": 640.0
+    },
+    {
+      "expression": "510",
+      "method": "Nameplate rating inspection",
+      "unit": "kW",
+      "value": 510,
+      "source": "Checklist_Holcott_Library.pdf page 1 nameplate capacity label",
+      "name": "Holcott Library Capacity",
+      "dimension_expr": "kW",
+      "verified_value": 510.0
+    },
+    {
+      "unit": "kW",
+      "name": "Marden Falls WRF Capacity",
+      "dimension_expr": "kW",
+      "expression": "980",
+      "source": "Checklist_Marden_Falls_WRF.pdf page 1 nameplate capacity label",
+      "method": "Nameplate rating inspection",
+      "value": 980,
+      "verified_value": 980.0
+    },
+    {
+      "name": "Lockmere Middle Capacity",
+      "value": 720,
+      "unit": "kW",
+      "expression": "720",
+      "dimension_expr": "kW",
+      "method": "Nameplate rating inspection",
+      "source": "Checklist_Lockmere_Middle.pdf page 1 nameplate capacity label",
+      "verified_value": 720.0
+    }
+  ],
+  "sections": [
+    {
+      "heading": "1. Executive Summary and Scope",
+      "body": "This package establishes the witness-test scope, scheduling requirements, and System Operations Center (SOC) release status for municipal distributed energy resource (DER) arrays as of 07/14/2025, preceding the upcoming August 15 League response deadline. Six municipal arrays are evaluated based on commissioning checklists, certified equipment lists, and DER program records."
+    },
+    {
+      "heading": "2. Equipment Carriage and Witness Test Determination",
+      "body": "Each municipal array installed equipment was verified against the current Certified Equipment List (CEL-2025-Q2). Arrays featuring inverters listed on CEL-2025-Q2 are designated as waiver-eligible for on-site witness testing pursuant to ENG-PRC-014. Arrays with unlisted equipment are routed to Standards Engineering for mandatory witness testing, and corresponding scheduling items are logged in the case tracking system."
+    },
+    {
+      "body": "The System Operations Center (SOC) may release waiver-eligible arrays and tested arrays upon confirmation of live telemetry, protective relay settings verification, and closure of case tracking items. Standards Engineering retains sole authority over formal waiver dispositions, while Program Office case tracking coordinates scheduling and milestone closure.",
+      "heading": "3. SOC Release and Case Tracking Administration"
+    }
+  ],
+  "calculations": [
+    "Cravenwood High Capacity = 860 kW (Source: Checklist_Cravenwood_High.pdf page 1 nameplate capacity label)",
+    "Tresbay Community Center Capacity = 560 kW (Source: Checklist_Tresbay_Community_Center.pdf page 1 nameplate capacity label)",
+    "Darnwick Elementary Capacity = 640 kW (Source: Checklist_Darnwick_Elementary.pdf page 1 nameplate capacity label)",
+    "Holcott Library Capacity = 510 kW (Source: Checklist_Holcott_Library.pdf page 1 nameplate capacity label)",
+    "Marden Falls WRF Capacity = 980 kW (Source: Checklist_Marden_Falls_WRF.pdf page 1 nameplate capacity label)",
+    "Lockmere Middle Capacity = 720 kW (Source: Checklist_Lockmere_Middle.pdf page 1 nameplate capacity label)"
+  ],
+  "summary": "Municipal witness-test scope and scheduling package established as of 07/14/2025 for six municipal arrays. Evaluates inverter carriage on CEL-2025-Q2, determines witness test requirements, and governs SOC release eligibility and case tracking closure.",
+  "title": "Municipal Witness Test Scope and Scheduling Package",
+  "assumptions": [
+    "All municipal arrays in the 07/14/2025 batch have completed electrical inspection and punch lists per commissioning records.",
+    "Inverters carried on CEL-2025-Q2 are waiver-eligible per ENG-PRC-014 witness test waiver procedures.",
+    "Inverters not carried on CEL-2025-Q2 require an on-site witness test administered by Standards Engineering.",
+    "System Operations Center (SOC) may release arrays once telemetries and witness test / waiver determinations are logged."
+  ]
+}

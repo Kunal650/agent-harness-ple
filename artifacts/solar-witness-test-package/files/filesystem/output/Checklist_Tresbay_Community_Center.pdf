@@ -1,0 +1,134 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 2824 >>
+stream
+BT /F1 10 Tf 48 744 Td 13 TL
+(Municipal Witness Test Scope and Scheduling Package) Tj T*
+() Tj T*
+(Summary) Tj T*
+(Municipal witness-test scope and scheduling package established as of 07/14/2025 for six) Tj T*
+(municipal arrays. Evaluates inverter carriage on CEL-2025-Q2, determines witness test) Tj T*
+(requirements, and governs SOC release eligibility and case tracking closure.) Tj T*
+(Key results) Tj T*
+(- Cravenwood High Nameplate Capacity: 860 kW) Tj T*
+(  calculation: Cravenwood High Nameplate Capacity = 860) Tj T*
+(  dimensions: kW -> kW) Tj T*
+(  source: Checklist_Cravenwood_High.pdf page 1 nameplate capacity label) Tj T*
+(  method: Nameplate rating inspection) Tj T*
+(- Tresbay Community Center Capacity: 560 kW) Tj T*
+(  calculation: Tresbay Community Center Capacity = 560) Tj T*
+(  dimensions: kW -> kW) Tj T*
+(  source: Checklist_Tresbay_Community_Center.pdf page 1 nameplate capacity label) Tj T*
+(  method: Nameplate rating inspection) Tj T*
+(- Darnwick Elementary Capacity: 640 kW) Tj T*
+(  calculation: Darnwick Elementary Capacity = 640) Tj T*
+(  dimensions: kW -> kW) Tj T*
+(  source: Checklist_Darnwick_Elementary.pdf page 1 nameplate capacity label) Tj T*
+(  method: Nameplate rating inspection) Tj T*
+(- Holcott Library Capacity: 510 kW) Tj T*
+(  calculation: Holcott Library Capacity = 510) Tj T*
+(  dimensions: kW -> kW) Tj T*
+(  source: Checklist_Holcott_Library.pdf page 1 nameplate capacity label) Tj T*
+(  method: Nameplate rating inspection) Tj T*
+(- Marden Falls WRF Capacity: 980 kW) Tj T*
+(  calculation: Marden Falls WRF Capacity = 980) Tj T*
+(  dimensions: kW -> kW) Tj T*
+(  source: Checklist_Marden_Falls_WRF.pdf page 1 nameplate capacity label) Tj T*
+(  method: Nameplate rating inspection) Tj T*
+(- Lockmere Middle Capacity: 720 kW) Tj T*
+(  calculation: Lockmere Middle Capacity = 720) Tj T*
+(  dimensions: kW -> kW) Tj T*
+(  source: Checklist_Lockmere_Middle.pdf page 1 nameplate capacity label) Tj T*
+(  method: Nameplate rating inspection) Tj T*
+(1. Executive Summary and Scope) Tj T*
+(This package establishes the witness-test scope, scheduling requirements, and System Operations) Tj T*
+(Center \(SOC\) release status for municipal distributed energy resource \(DER\) arrays as of) Tj T*
+(07/14/2025, preceding the upcoming August 15 League response deadline. Six municipal arrays are) Tj T*
+(evaluated based on commissioning checklists, certified equipment lists, and DER program records.) Tj T*
+(2. Equipment Carriage and Witness Test Determination) Tj T*
+(Each municipal array installed equipment was verified against the current Certified Equipment) Tj T*
+(List \(CEL-2025-Q2\). Arrays featuring inverters listed on CEL-2025-Q2 are designated as waiver-) Tj T*
+(eligible for on-site witness testing pursuant to ENG-PRC-014. Arrays with unlisted equipment are) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+6 0 obj
+<< /Length 3186 >>
+stream
+BT /F1 10 Tf 48 744 Td 13 TL
+(routed to Standards Engineering for mandatory witness testing, and corresponding scheduling) Tj T*
+(items are logged in the case tracking system.) Tj T*
+(3. SOC Release and Case Tracking Administration) Tj T*
+(The System Operations Center \(SOC\) may release waiver-eligible arrays and tested arrays upon) Tj T*
+(confirmation of live telemetry, protective relay settings verification, and closure of case) Tj T*
+(tracking items. Standards Engineering retains sole authority over formal waiver dispositions,) Tj T*
+(while Program Office case tracking coordinates scheduling and milestone closure.) Tj T*
+(Calculations) Tj T*
+(1. Cravenwood High Capacity = 860 kW \(Source: Checklist_Cravenwood_High.pdf page 1 nameplate) Tj T*
+(capacity label\)) Tj T*
+(2. Tresbay Community Center Capacity = 560 kW \(Source: Checklist_Tresbay_Community_Center.pdf) Tj T*
+(page 1 nameplate capacity label\)) Tj T*
+(3. Darnwick Elementary Capacity = 640 kW \(Source: Checklist_Darnwick_Elementary.pdf page 1) Tj T*
+(nameplate capacity label\)) Tj T*
+(4. Holcott Library Capacity = 510 kW \(Source: Checklist_Holcott_Library.pdf page 1 nameplate) Tj T*
+(capacity label\)) Tj T*
+(5. Marden Falls WRF Capacity = 980 kW \(Source: Checklist_Marden_Falls_WRF.pdf page 1 nameplate) Tj T*
+(capacity label\)) Tj T*
+(6. Lockmere Middle Capacity = 720 kW \(Source: Checklist_Lockmere_Middle.pdf page 1 nameplate) Tj T*
+(capacity label\)) Tj T*
+(Assumptions) Tj T*
+(- All municipal arrays in the 07/14/2025 batch have completed electrical inspection and punch) Tj T*
+(lists per commissioning records.) Tj T*
+(- Inverters carried on CEL-2025-Q2 are waiver-eligible per ENG-PRC-014 witness test waiver) Tj T*
+(procedures.) Tj T*
+(- Inverters not carried on CEL-2025-Q2 require an on-site witness test administered by Standards) Tj T*
+(Engineering.) Tj T*
+(- System Operations Center \(SOC\) may release arrays once telemetries and witness test / waiver) Tj T*
+(determinations are logged.) Tj T*
+(Verification record) Tj T*
+(- Key results recorded: 6; with an arithmetic expression for recomputation: 6.) Tj T*
+(- Calculation steps recorded: 6; tables recorded: 0 \(0 data rows\); assumptions recorded: 4.) Tj T*
+(- Every key result above states its value and unit; where an expression is recorded the value is) Tj T*
+(recomputed from that expression before the deliverable files are generated, and any disagreement) Tj T*
+(is corrected to the computed value so all files carry the same number.) Tj T*
+(- The same named quantity must carry the same value in the summary, key results, calculations) Tj T*
+(and tables of this document and in the companion spreadsheet and drawing files; conflicts are) Tj T*
+(flagged before packaging.) Tj T*
+(- Inputs are cited by source beside each result; where an input was not available the assumption) Tj T*
+(used instead is listed under Assumptions rather than silently invented, so a reviewer can) Tj T*
+(replace it and rerun the recorded expressions.) Tj T*
+(- Units are stated on every result and checked against the recorded dimension expression; a) Tj T*
+(result whose unit does not match its dimensions is flagged, not shipped silently.) Tj T*
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 6 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000003067 00000 n 
+0000003193 00000 n 
+0000006431 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+6557
+%%EOF

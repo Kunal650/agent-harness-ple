@@ -24,7 +24,7 @@ himself. Target 4 Jan 2027, hard deadline 6 Jan 2027 05:29 IST.
 
 ## Blockers / before submit
 
-- [x] **artifacts/ exported + committed (26 of 29 tasks)** — run
+- [x] **artifacts/ exported + committed (28 of 29 tasks)** — run
       51539474796 (2026-12-24, wind-diaphragm-shear, budget40,
       gemini-3.5-flash-lite personal key, score 0.0): eval/run.py
       export, trajectory.json removed before upload (optional, never
@@ -42,7 +42,7 @@ himself. Target 4 Jan 2027, hard deadline 6 Jan 2027 05:29 IST.
 - [ ] Full `kit check` on final commit (needs Docker + model proxy;
       kit-real mock workflow re-run after artifacts commit).
       ready=false expected: local copy declares mock model and
-      artifacts cover 26/29 with personal-model manifest (2026-12-30 exports added fill-compaction-acceptance 0.055556 + eor-review-corrections 0.0; missing: data-center-site-model, solar-supplemental-review, solar-witness-test-package).
+      artifacts cover 28/29 with personal-model manifest (2027-01-01 exports added solar-supplemental-review 0.12987 after runner disk-free fix + solar-witness-test-package 0.014925; data-center-site-model still exports empty files=0, not merged).
 - [ ] Final commit SHA (40-char) + repo URL into Kaggle Project Links
       at submit time — SHA must match the reviewed final commit, so
       record it after the last push, not before.

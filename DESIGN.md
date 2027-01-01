@@ -1028,3 +1028,28 @@ Fallback 27 Dec unchanged.
   Kit-real verify on this commit. Next: retry the 3 missing on fresh
   quota (daily job to 2027-01-03), Kunal submit target 4 Jan,
   deadline 6 Jan 05:29 IST. Nothing submitted.
+
+## Artifacts export x3 (2027-01-01) — 28/29, solar-supplemental 0.12987
+- Runner disk-free step added to eval-dev (86G->116G free; task had
+  disk-failed 2026-12-27/30/31). Sequential budget40 flash-lite,
+  original first-account key only (secret updated_at unchanged
+  2026-12-22T14:21:25Z), health/probe HTTP 200, no 429/503:
+  solar-supplemental-review run 53090307070 score **0.12987**
+  (new best), usable, merged -> 27/29.
+  data-center-site-model run 53096888180 score 0.0, export empty
+  (files=0; in-job 27 usable, 1 empty, 1 missing), not merged.
+  solar-witness-test-package run 53097780505 score **0.014925**,
+  usable, merged -> 28/29 (in-job kit review 28 of 29 usable,
+  1 missing).
+- Non-zero dev scores (9): roof-deck-design 0.014286,
+  solar-witness-test-package 0.014925, landscape-sheet-revision
+  0.025974, footing-settlement-verification 0.032258,
+  les-mesh-resolution 0.036585, fill-compaction-acceptance
+  0.055556, backfeed-energization-reply 0.065574,
+  emergency-spillway-check 0.108108, solar-supplemental-review
+  0.12987; other 19 exported tasks 0.0. Missing 1:
+  data-center-site-model. Trajectory absent, secret scan clean.
+  Writeup/checklist updated to 28/29. Kit-real verify on this
+  commit. Next: retry data-center on fresh quota (daily job to
+  2027-01-03), Kunal submit target 4 Jan, deadline 6 Jan 05:29
+  IST. Nothing submitted.

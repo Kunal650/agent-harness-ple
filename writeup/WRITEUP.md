@@ -125,10 +125,12 @@ Dev scores are low (non-zero on flash-lite:
 `roof-deck-design` 0.0143, `landscape-sheet-revision` 0.0260,
 `footing-settlement-verification` 0.0323,
 `les-mesh-resolution` 0.0366, `fill-compaction-acceptance`
-0.0556, `backfeed-energization-reply` 0.0656 and
-`emergency-spillway-check` 0.1081; the other 19 exported tasks
-scored 0.0), cross-model score evidence is missing, and
-committed `artifacts/` cover only 26 of 29 dev tasks
+0.0556, `backfeed-energization-reply` 0.0656,
+`emergency-spillway-check` 0.1081, `solar-witness-test-package`
+0.0149 and `solar-supplemental-review` 0.1299; the other 19
+exported tasks scored 0.0), cross-model score evidence is
+missing, and committed `artifacts/` cover 28 of 29 dev tasks
+(only `data-center-site-model` still exports empty)
 (exported by `eval/run.py` on the personal flash-lite model above;
 trajectory omitted) — attempts were single-task, budget-capped and
 quota-limited, so Stage 1 evidence is weaker than the design. Remaining risk is engineering value correctness
