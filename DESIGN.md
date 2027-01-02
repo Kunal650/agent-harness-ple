@@ -1053,3 +1053,24 @@ Fallback 27 Dec unchanged.
   commit. Next: retry data-center on fresh quota (daily job to
   2027-01-03), Kunal submit target 4 Jan, deadline 6 Jan 05:29
   IST. Nothing submitted.
+
+## Artifacts export x1 (2027-01-02) — still 28/29, data-center empty
+- Sequential budget40 flash-lite export run for the 1 missing task,
+  original first-account key only (secret updated_at unchanged
+  2026-12-22T14:21:25Z), health/probe HTTP 200, no 429/503 in
+  sanitized summary: data-center-site-model run 53250004177
+  score 0.0, emit_calls=4, model_calls=38, budget exhausted,
+  export empty (files=0, final_message only), not merged.
+- Nothing merged; artifacts unchanged at 28/29, trajectory absent,
+  secret scan clean. Non-zero dev scores unchanged (9):
+  roof-deck-design 0.014286, solar-witness-test-package 0.014925,
+  landscape-sheet-revision 0.025974,
+  footing-settlement-verification 0.032258,
+  les-mesh-resolution 0.036585, fill-compaction-acceptance
+  0.055556, backfeed-energization-reply 0.065574,
+  emergency-spillway-check 0.108108, solar-supplemental-review
+  0.12987; other 19 exported tasks 0.0. Missing 1:
+  data-center-site-model. Writeup/checklist already state 28/29.
+  Kit-real verify on this commit. Next: final retry 2027-01-03
+  (daily job stops after), Kunal submit target 4 Jan, deadline
+  6 Jan 05:29 IST. Nothing submitted.
